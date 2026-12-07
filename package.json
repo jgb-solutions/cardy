@@ -1,0 +1,19 @@
+{
+  "name": "speed-workspace",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "generate": "bunx --bun buf generate",
+    "lint:proto": "bunx --bun buf lint",
+    "check": "bun run --filter '*' check",
+    "test": "bun run --filter '*' test",
+    "brand:assets": "bun scripts/generate-brand-assets.ts"
+  },
+  "devDependencies": {
+    "@bufbuild/buf": "^1.70.0",
+    "@bufbuild/protoc-gen-es": "2.17.0",
+    "@resvg/resvg-js": "2.6.2"
+  }
+}

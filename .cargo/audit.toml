@@ -1,0 +1,12 @@
+# cargo audit settings (CI runs `cargo audit --deny warnings`).
+#
+# Ignored "unmaintained" advisories (not vulnerabilities). Both crates come only
+# through object_store 0.14.2, the latest release, and no fixed upgrade exists.
+# Speed passes neither crate any request data: object_store uses them for its own
+# timestamps and config durations. Re-check when object_store releases; remove
+# each line once object_store drops the crate. Reviewed 2026-12-06.
+[advisories]
+ignore = [
+  "RUSTSEC-2026-0543", # chrono is unmaintained
+  "RUSTSEC-2026-0542", # humantime is unmaintained
+]

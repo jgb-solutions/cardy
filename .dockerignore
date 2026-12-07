@@ -1,0 +1,14 @@
+target
+node_modules
+packages
+.git
+.github
+.worktrees
+tests
+examples
+*.md
+.env
+*.local
+# The ffmpeg stage checks its build against these two sample segments.
+!tests/fixtures/streamframes/hevc-360p.ts
+!tests/fixtures/streamframes/h264-1080p.ts

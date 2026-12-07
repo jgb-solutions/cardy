@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# GitHub-hosted runners only (public repo: never self-hosted). No secrets,
+# no image push, no deploy: format, lint and tests only.
+# Actions are pinned to commit SHAs (the comment names the tag they were).
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # The same Rust as the image (Dockerfile: rust:1.100), so CI checks what ships.
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: "1.100"
+          components: rustfmt, clippy
+      - name: protoc
+        run: command -v protoc || (sudo apt-get update && sudo apt-get install -y protobuf-compiler)
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      # The stream-frames tests run against the same minimal ffmpeg the image ships
+      # (scripts/build-ffmpeg.sh, pinned version and checksum as in the Dockerfile).
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        id: ffmpeg-cache
+        with:
+          path: ~/.cache/speed-ffmpeg
+          key: ffmpeg-${{ runner.os }}-${{ hashFiles('scripts/build-ffmpeg.sh') }}-9.1
+      - name: Minimal ffmpeg (as in the image)
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 20
+        env:
+          FFMPEG_VERSION: "9.1"
+          FFMPEG_SHA256: 1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
+        run: |
+          command -v nasm || (sudo apt-get update && sudo apt-get install -y nasm)
+          src=$(mktemp -d)
+          curl -fsSL "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz" -o "$src/ffmpeg.tar.xz"
+          echo "$FFMPEG_SHA256  $src/ffmpeg.tar.xz" | sha256sum -c -
+          tar -xJf "$src/ffmpeg.tar.xz" -C "$src"
+          scripts/build-ffmpeg.sh "$src/ffmpeg-$FFMPEG_VERSION" "$HOME/.cache/speed-ffmpeg"
+      - name: Use the minimal ffmpeg
+        run: |
+          echo "SPEED_TEST_FFMPEG=$HOME/.cache/speed-ffmpeg/bin/ffmpeg" >> "$GITHUB_ENV"
+          echo "FFMPEG_PATH=$HOME/.cache/speed-ffmpeg/bin/ffmpeg" >> "$GITHUB_ENV"
+          "$HOME/.cache/speed-ffmpeg/bin/ffmpeg" -hide_banner -protocols
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+        timeout-minutes: 20
+      - run: cargo test --locked
+        timeout-minutes: 20
+      - name: cargo audit
+        run: |
+          cargo install cargo-audit --locked --quiet
+          cargo audit --deny warnings
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - run: bun ci
+      - name: Generated TS is up to date
+        run: bun run generate && git diff --exit-code packages/harness/src/gen
+      - run: bunx --bun buf lint
+      - run: bun run check
+      - name: End-to-end test (Bun harness against the debug binary)
+        run: bun run test
+        timeout-minutes: 5
+      - run: bun audit
+

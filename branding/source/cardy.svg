@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Cardy brand source. Edit this file, then run: bun run brand:assets -->
+  <rect id="tile" x="16" y="16" width="480" height="480" rx="104" fill="#0B0B14"/>
+  <g id="mark">
+    <g stroke="#FFD23F" stroke-width="20" stroke-linecap="round">
+      <path d="M56 238H132"/>
+      <path d="M76 290H126"/>
+      <path d="M56 342H132"/>
+    </g>
+    <path d="M314 56 L150 292 H252 L222 456 L394 208 H288 Z" fill="#FFD23F" stroke="#FFD23F" stroke-width="14" stroke-linejoin="round"/>
+  </g>
+  
+</svg>

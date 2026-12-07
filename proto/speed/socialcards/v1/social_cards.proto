@@ -1,0 +1,100 @@
+syntax = "proto3";
+
+package speed.socialcards.v1;
+
+// Social cards: share images (og:image, twitter:image, Pinterest pins, stories)
+// for pages that have no real image of their own.
+//
+// The calling app is not part of the request. The bearer token in the
+// `authorization` header says which app is calling, and the app picks the look:
+// its colours, logo and fonts live in Speed, never in the request. Every text
+// field arrives already translated into `locale`.
+//
+// Cards are stored, not returned. The request's fields fully determine the
+// card's storage key, so the same request always gives the same URL. When the
+// card already exists Speed returns its URL without rendering; otherwise it
+// renders the card, stores it, then returns the URL.
+service SocialCardService {
+  // Returns the URL of the card for these parameters, making it first if needed.
+  rpc GetCard(GetCardRequest) returns (GetCardResponse);
+}
+
+enum Locale {
+  LOCALE_UNSPECIFIED = 0; // treated as LOCALE_EN
+  LOCALE_EN = 1;
+  LOCALE_FR = 2;
+  LOCALE_ES = 3;
+  LOCALE_HT = 4;
+}
+
+// The shape each network wants. Every card is a PNG: all networks accept PNG,
+// while some link scrapers still refuse WebP.
+enum CardFormat {
+  CARD_FORMAT_UNSPECIFIED = 0; // treated as CARD_FORMAT_LINK
+  // 1200x630: og:image and twitter:image (link previews everywhere).
+  CARD_FORMAT_LINK = 1;
+  // 1080x1080: square posts.
+  CARD_FORMAT_SQUARE = 2;
+  // 1000x1500: Pinterest pins.
+  CARD_FORMAT_PORTRAIT = 3;
+  // 1080x1920: stories and reels.
+  CARD_FORMAT_STORY = 4;
+}
+
+message GetCardRequest {
+  Locale locale = 1;
+  CardFormat format = 2;
+
+  // What the card shows. Typed templates only, never HTML or free-form markup.
+  oneof template {
+    EmojiCard emoji = 10;
+    PageCard page = 11;
+  }
+}
+
+// A page about one emoji: the emoji drawn large beside its name.
+message EmojiCard {
+  // One emoji, e.g. "😀", a flag or a ZWJ sequence. At most 16 code points,
+  // and only emoji Speed has artwork for.
+  string emoji = 1;
+  // Its name. 1 to 80 characters.
+  string title = 2;
+  // A short line under the name. Up to 160 characters.
+  string subtitle = 3;
+  // A small line above the name, e.g. its category. Up to 40 characters.
+  string label = 4;
+  // Optional page address shown in the card's footer instead of the app's
+  // domain: host and path without a scheme, e.g.
+  // "example.com/ht/emoji/firecracker". Up to 80 characters, no
+  // spaces; it must start with a host name. Part of the card's key.
+  string address = 5;
+}
+
+// Any other page (home, category, list): a title, a line and up to 4 emoji.
+message PageCard {
+  // 1 to 80 characters.
+  string title = 1;
+  // Up to 160 characters.
+  string subtitle = 2;
+  // 0 to 4 emoji, each as in EmojiCard.emoji.
+  repeated string emoji = 3;
+  // Optional page address shown in the card's footer instead of the app's
+  // domain: host and path without a scheme, e.g.
+  // "example.com/ht/emoji/firecracker". Up to 80 characters, no
+  // spaces; it must start with a host name. Part of the card's key.
+  string address = 4;
+}
+
+message GetCardResponse {
+  // Public HTTPS URL of the stored card, on the bucket's own domain.
+  string url = 1;
+  // Pixel size of the card, for og:image:width and og:image:height.
+  uint32 width = 2;
+  uint32 height = 3;
+  // Always "image/png" for now.
+  string content_type = 4;
+  // True when this call rendered and stored the card; false when it already existed.
+  bool created = 5;
+  // The card's storage key: <app>/socialcards/<format>/<locale>/<hash>.png
+  string key = 6;
+}

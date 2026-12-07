@@ -1,0 +1,24 @@
+{
+  "name": "@speed/harness",
+  "version": "0.1.0",
+  "description": "Test harness: a minimal Connect client and the end-to-end test against the real binary. Apps generate their own client from the protos.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check": "bun check",
+    "test": "bun test",
+    "bench": "bun bench/load.ts"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "2.17.0",
+    "@connectrpc/connect": "2.3.0",
+    "@connectrpc/connect-web": "2.3.0"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5"
+  },
+  "private": true
+}

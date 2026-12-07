@@ -1,0 +1,70 @@
+[package]
+name = "speed"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+publish = false
+description = "Cardy: social share cards and stream frames over gRPC and gRPC-Web, stored in any S3-compatible bucket."
+license = "MIT"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "speed"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
+blake3 = "1.8.9"
+getrandom = "0.4.3"
+bytes = "1"
+governor = "0.10.4"
+httpdate = "1.0.3"
+libc = "0.2.191"
+libwebp-sys = { version = "0.14.5", default-features = false, features = ["std", "parallel"] }
+metrics = "0.25"
+metrics-exporter-prometheus = { version = "0.19.0", default-features = false }
+moka = { version = "0.12.16", features = ["future", "sync"] }
+object_store = { version = "0.14.2", features = ["aws"] }
+prost = "0.14.6"
+ruzstd = "0.9.1"
+# SQLite compiled in (distroless has no libsqlite3): emoji art and the known-cards index.
+rusqlite = { version = "0.43.0", features = ["bundled", "cache"] }
+skrifa = { version = "0.48.0", default-features = false, features = ["std"] }
+sentry = { version = "0.49.6", default-features = false, features = ["backtrace", "contexts", "panic", "reqwest", "rustls", "tracing"] }
+subtle = "2.6.1"
+takumi = { version = "2.22.1", default-features = false, features = ["raster-backend", "svg-source", "png", "rayon"] }
+tar = { version = "0.4.46", default-features = false }
+thiserror = "2"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "signal", "fs", "time", "sync", "process", "io-util"] }
+tokio-util = { version = "0.7.20", default-features = false, features = ["io"] }
+tonic = { version = "0.14.9", default-features = false, features = ["transport", "codegen", "router"] }
+tonic-prost = "0.14.9"
+tonic-web = "0.14.9"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+unicode-normalization = "0.1.26"
+
+# The seccomp filter around ffmpeg (src/streamframes/sandbox.rs).
+[target.'cfg(target_os = "linux")'.dependencies]
+seccompiler = "0.5.0"
+
+[build-dependencies]
+tonic-prost-build = "0.14.9"
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+dbg_macro = "deny"
