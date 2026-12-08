@@ -4,6 +4,12 @@
 
 A small, fast Rust service that draws **social share cards** (`og:image`, `twitter:image`, square posts, Pinterest pins, stories) for your pages, in the page's language, and stores them in any S3-compatible bucket. It can also make **stream frames**: a 3-second silent loop and a still of a live video channel, for channel tiles and player posters.
 
+## How it works
+
+![How Cardy works](architecture/cardy-architecture.png)
+
+The source and how to update it: [architecture/](architecture/README.md).
+
 - **Stored, not streamed.** A card is drawn once, written to your bucket, and served from then on by the bucket's domain and its CDN. The same request always gives the same URL, so caches never go stale.
 - **Fast.** About 20 ms of one CPU core for a new 1200×630 card; a known card answers in 1–2 ms.
 - **Safe by default.** Per-app bearer tokens stored only as hashes, rate limits and daily caps per app, deadlines on every call, no network fetches on behalf of a request (no SSRF), a read-only distroless image running as non-root, and logs without secrets or personal data.
