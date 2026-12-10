@@ -1,6 +1,6 @@
 # Plan: stream frames on npm
 
-Status: proposal, not built. Follows `@jgb-solutions/cardy` (share cards).
+Status: approved by Control Center (2026-12-10), to build after the cards package and its publish workflow are merged. Follows `@jgb-solutions/cardy` (share cards).
 
 ## Goal
 
@@ -34,20 +34,19 @@ Plain TypeScript calling the system ffmpeg is enough. The Rust service's heavy w
 which stays in ffmpeg. What Rust adds on top is small: picking frames (a few thousand pixel reads) and
 calling libwebp. The one thing TS can't do is the seccomp filter (below).
 
-**WebP encoding is the open choice.** Checked on this Mac: Homebrew's ffmpeg 9.1 has **no WebP
-encoder** (`ffmpeg -encoders | grep webp` is empty); Debian and Ubuntu builds do have one. So "the system
-ffmpeg encodes the WebP" can't be relied on. Options:
+**WebP encoding (decided with Control Center, 2026-12-10):** Bun's built-ins come first.
 
-1. **sharp (Recommended).** Prebuilt libvips with libwebp for Linux x64/arm64 (glibc and musl), macOS and
-   Windows, installed as optional packages: no compiling, nothing of ours published per platform. It
-   writes animated WebP from raw RGB frames (one tall image with `pageHeight`, `delay`, `loop: 0`) and the
-   still. ffmpeg only decodes, as it does in the service today.
-2. **ffmpeg encodes too.** A second ffmpeg run takes the chosen frames on stdin and writes
-   `libwebp_anim` and `libwebp`. No new dependency, but only works where ffmpeg was built with libwebp;
-   the package would check at start and refuse otherwise.
-3. **Rust napi** (port `grab.rs` and `picture.rs` with libwebp, plus seccomp). Closest to the service,
-   but it means building and publishing a binary per platform (napi-rs optional packages), which the brief
-   wants avoided unless needed.
+- **The still: `Bun.Image`.** Tested on Bun 1.4.5: it encodes WebP, but only from an encoded image
+  (JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC, AVIF), not raw RGB. The package wraps the chosen frame's RGB in
+  a 54-byte BMP header (or ffmpeg writes BMP instead of PPM) and calls `new Bun.Image(bmp).webp({ quality: 70 })`.
+- **The 3-second loop: sharp.** `Bun.Image` has no animated encode: an animated GIF in comes out as a
+  single-frame WebP (no `ANIM`/`ANMF` chunks, with or without `animated`/`loop`/`delay` options). sharp
+  (prebuilt libvips with libwebp as optional packages, nothing of ours built per platform) writes the
+  loop from raw RGB frames (one tall image with `pageHeight`, `delay`, `loop: 0`). A comment in the code
+  says why, so it can move to `Bun.Image` once Bun encodes animations.
+- Not chosen: ffmpeg's own `libwebp_anim` (Homebrew's ffmpeg 9.1 has no WebP encoder, so it can't be
+  relied on), and Rust napi (a binary per platform).
+- Under Node, where there is no `Bun.Image`, the still goes through sharp too.
 
 ## The fence around ffmpeg, without Rust
 
@@ -62,7 +61,7 @@ by starting ffmpeg through `prlimit` from util-linux when it's on the system.
 **Lost: the seccomp filter** (no sockets, no file writes, no signals to other processes). Node and Bun
 can't install one before `exec`. The remaining fence still blocks network protocols and file outputs at
 ffmpeg's level, but a decoder bug that got code execution would not be stopped by the kernel. Apps that
-need that keep calling the service; the README says so. If the owner wants it in-process, a tiny
+need that keep calling the service; the package README says so. If the owner wants it in-process, a tiny
 prebuilt helper (Rust, seccomp then exec) can be added later as an optional package.
 
 ## Platforms
