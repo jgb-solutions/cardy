@@ -6,6 +6,7 @@ Share cards (`og:image`, `twitter:image`) drawn in your own server, with no serv
 - **Four languages.** English, French, Spanish and Haitian Creole, with each language's line breaking and the Noto emoji set.
 - **Stable keys.** `key` gives `<app>/socialcards/<format>/<locale>/<hash>.png`, the same for the same card, so you can store a card once and serve it from your bucket or CDN for good. The keys are the Rust service's, byte for byte.
 - **Checked input.** Text is trimmed, normalized and bounded; control and direction-override characters, unknown emoji and URLs with a scheme are refused with a `CardValidationError` that names the field and the rule, never the value.
+- **Stream frames.** `@jgb-solutions/cardy/frames` turns about 3 s of a live stream's segments into a silent loop (animated WebP) and a still, with the system's ffmpeg: the Rust service's stream-frame endpoint, in TypeScript.
 - **Fast.** About 2 ms per card with the native renderer and 8 ms with WebAssembly, on an Apple M4 (`bun run bench`).
 
 ## Install
@@ -134,6 +135,35 @@ const myTheme: Theme = {
 | `address` | a host name and path, no scheme or spaces, up to 80; shown in the footer instead of the theme's domain |
 
 Text is trimmed and NFC-normalised. Control characters, bidi overrides and other hidden or invisible characters are refused. `key()` checks only the shape of an emoji; `render()` also checks that the emoji has art, so render before you store.
+
+## Stream frames
+
+A silent loop (animated WebP, 10 frames a second, up to 3 s) and a still (WebP of its first frame) from a live stream's last segments, for a channel's preview. MPEG-TS segments, or fMP4 with its init section; H.264 or HEVC. Black and flat frames at the start are skipped, and the result is fitted in 640×360. The Rust service does the same; this is its TypeScript port.
+
+It needs **ffmpeg** on the machine (or its path), and **sharp** for the animated WebP: `Bun.Image` writes the still, but it has no animated encode yet. sharp is an optional peer, so card-only users don't install it.
+
+```bash
+bun add @jgb-solutions/cardy sharp
+```
+
+```ts
+import { BusyError, createStreamFrames, InvalidSegments } from '@jgb-solutions/cardy/frames'
+
+const frames = createStreamFrames() // ffmpeg from PATH, 10 s timeout, 2 at a time, 8 waiting
+
+// The last two or three segments of the stream's playlist, as bytes.
+const clip = await frames.extract({ segments: [seg1, seg2] }) // fMP4: { segments, init }
+if (clip) {
+  await bucket.put(`live/${channel}/loop.webp`, clip.loop)
+  await bucket.put(`live/${channel}/still.webp`, clip.still)
+}
+```
+
+`createStreamFrames` finds ffmpeg on your PATH once, and throws `GrabError` (`spawn`) if it isn't there; pass `{ ffmpeg: '/path/to/ffmpeg' }` otherwise. `extract` returns `null` when no frame is usable (a black slate, a single colour, or nothing ffmpeg could decode). It throws `InvalidSegments` for input refused before decoding (up to 4 segments, 8 MiB in all, a 256 KiB init section, TS or fMP4 only), `BusyError` when every slot and the queue are full, `GrabError` (`timeout`, `spawn`) and `EncodeError`. Messages name the rule, never the bytes. About 75–100 ms per clip on an Apple M4 (`bun run bench:frames`).
+
+**Where it runs:** Bun 1.2+ and Node 22.15+ on Linux and macOS. Not on Workers, Vercel Edge or in browsers: they can't start a process.
+
+**Isolation.** ffmpeg reads only from its stdin (`-protocol_whitelist pipe`), writes only to its stdout, runs with an empty environment, one filter thread and a pixel cap, and is killed on timeout or when its output passes the cap. On Linux, it starts through util-linux's `prlimit` when installed (address space, CPU time, no core dumps, no file writes) with a raised OOM score, and warns once if `prlimit` is missing. macOS has no such limits: only the timeout and the output cap. A child still running when your process exits is not killed for you (the Rust service kills it); on Linux its CPU limit ends it. The Rust service also applies a seccomp filter; this package can't, so treat segments as untrusted and run it in a container or a separate process with few rights if they come from strangers. Give it segments from streams you chose (your own channel list), not URLs from visitors.
 
 ## Safety
 
