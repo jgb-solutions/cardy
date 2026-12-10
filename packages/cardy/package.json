@@ -1,6 +1,6 @@
 {
   "name": "@jgb-solutions/cardy",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Share cards (Open Graph images) drawn with takumi: emoji and page templates in English, French, Spanish and Haitian Creole, with stable storage keys.",
   "license": "MIT",
   "repository": {
