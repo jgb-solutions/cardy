@@ -35,7 +35,7 @@ Stream frames fetch nothing: your backend asks for work (`NextClips`, under a gl
 
 ## Or draw in your own server
 
-No service to run: [`@jgb-solutions/cardy`](packages/cardy/README.md) draws the same cards, with the same keys, in TypeScript on takumi's prebuilt native and WebAssembly renderers, for Bun, Node, Cloudflare Workers and other edge runtimes. Its tests match this repo's golden images pixel for pixel.
+No service to run: [`@jgb-solutions/cardy`](packages/cardy/README.md) draws the same cards, with the same keys, in TypeScript on takumi's prebuilt native and WebAssembly renderers, for Bun, Node, Cloudflare Workers and other edge runtimes. Its tests match this repo's golden images pixel for pixel. Its `/frames` entry makes the same stream frames (loop and still) in Bun or Node, with your own ffmpeg and sharp.
 
 ## Quick start
 

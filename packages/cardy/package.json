@@ -1,7 +1,7 @@
 {
   "name": "@jgb-solutions/cardy",
   "version": "0.1.0",
-  "description": "Share cards (Open Graph images) drawn with takumi: emoji and page templates in English, French, Spanish and Haitian Creole, with stable storage keys.",
+  "description": "Share cards (Open Graph images) drawn with takumi: emoji and page templates in English, French, Spanish and Haitian Creole, with stable storage keys. Also stream frames: a silent loop and a still from a live stream's segments, with ffmpeg.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -14,7 +14,10 @@
     "open-graph",
     "social-card",
     "takumi",
-    "emoji"
+    "emoji",
+    "webp",
+    "ffmpeg",
+    "hls"
   ],
   "type": "module",
   "sideEffects": false,
@@ -43,6 +46,10 @@
       "types": "./dist/wasm.d.ts",
       "default": "./dist/wasm.js"
     },
+    "./frames": {
+      "types": "./dist/frames.d.ts",
+      "default": "./dist/frames.js"
+    },
     "./fonts/*": "./fonts/*",
     "./assets/*": "./assets/*",
     "./package.json": "./package.json"
@@ -63,16 +70,26 @@
     "check": "bun check",
     "test": "bun scripts/assets.ts && bun test",
     "bench": "bun scripts/assets.ts && bun bench/render.ts",
-    "prepublishOnly": "bun run build"
+    "prepublishOnly": "bun run build",
+    "bench:frames": "bun bench/frames.ts"
   },
   "dependencies": {
     "@noble/hashes": "^2.5.0",
     "@takumi-rs/core": "2.22.1",
     "@takumi-rs/wasm": "2.22.1"
   },
+  "peerDependencies": {
+    "sharp": "^0.35.6"
+  },
+  "peerDependenciesMeta": {
+    "sharp": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@types/bun": "^1.4.5",
     "fast-png": "^8.0.0",
+    "sharp": "^0.35.6",
     "typescript": "^7.0.2"
   }
 }
