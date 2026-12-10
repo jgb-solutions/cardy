@@ -145,3 +145,7 @@ Text is trimmed and NFC-normalised. Control characters, bidi overrides and other
 ## Licenses
 
 Code: MIT. Fonts: Noto Sans and Bagel Fat One, SIL Open Font License (`fonts/`). Emoji: Noto Emoji, Apache 2.0 (`assets/`).
+
+## Publishing
+
+Maintainers: set `version` in `packages/cardy/package.json`, merge, then push the tag `v<version>` from `main`. [`.github/workflows/publish-npm.yml`](../../.github/workflows/publish-npm.yml) tests, builds and publishes with npm trusted publishing (OIDC): no npm token is stored, and npm attaches a provenance statement that links each version to this repo and workflow run.
