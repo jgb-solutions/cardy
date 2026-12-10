@@ -335,6 +335,12 @@ impl Demand {
     /// Leases a channel if its interval has passed and the cap allows.
     /// Returns today's count to save with [`Demand::save_budget`].
     pub fn try_lease(&self, dir: &str) -> Result<(u64, u32), NoLease> {
+        self.try_lease_at(dir, secs_into_day(SystemTime::now()))
+    }
+
+    /// [`Demand::try_lease`] at a given time of the UTC day (seconds since
+    /// midnight), which sets the paced share; tests pass a fixed time.
+    fn try_lease_at(&self, dir: &str, secs_into_day: u64) -> Result<(u64, u32), NoLease> {
         let now = Instant::now();
         let mut inner = self.lock();
         roll_day(&mut inner);
@@ -353,7 +359,7 @@ impl Demand {
         if inner.used >= self.cap {
             return Err(NoLease::Cap);
         }
-        if self.paced && inner.used >= allowance(self.cap, secs_into_day(SystemTime::now())) {
+        if self.paced && inner.used >= allowance(self.cap, secs_into_day) {
             return Err(NoLease::Paced);
         }
         let c = inner.channels.entry(dir.to_owned()).or_default();
@@ -687,16 +693,31 @@ mod tests {
 
     #[test]
     fn paced_leases_stop_at_this_hours_share() {
-        let d = Demand::new(24 * 1000, Duration::ZERO, None).paced(true);
-        let share = allowance(24 * 1000, secs_into_day(SystemTime::now()));
-        for i in 0..share {
-            assert!(d.try_lease(&format!("a/{i}")).is_ok());
+        // Fixed times of the UTC day, never the clock: the share is the cap in
+        // the day's last hour, where the cap is what stops leasing.
+        let cap = 24 * 1000;
+        for at in [0, 3600, 43_200, 82_000] {
+            let d = Demand::new(cap, Duration::ZERO, None).paced(true);
+            let share = allowance(cap, at);
+            assert!(share < cap);
+            for i in 0..share {
+                assert!(d.try_lease_at(&format!("a/{i}"), at).is_ok());
+            }
+            assert_eq!(d.try_lease_at("a/next", at), Err(NoLease::Paced));
+            // Unpaced, the same count goes on to the cap.
+            let d = Demand::new(cap, Duration::ZERO, None);
+            for i in 0..=share {
+                assert!(d.try_lease_at(&format!("a/{i}"), at).is_ok());
+            }
         }
-        assert_eq!(d.try_lease("a/next"), Err(NoLease::Paced));
-        // Unpaced, the same count goes on to the cap.
-        let d = Demand::new(24 * 1000, Duration::ZERO, None);
-        for i in 0..=share {
-            assert!(d.try_lease(&format!("a/{i}")).is_ok());
+        // In the last hour the share is the whole cap: leasing stops at the cap.
+        for at in [82_800, 86_399] {
+            let d = Demand::new(cap, Duration::ZERO, None).paced(true);
+            assert_eq!(allowance(cap, at), cap);
+            for i in 0..cap {
+                assert!(d.try_lease_at(&format!("a/{i}"), at).is_ok());
+            }
+            assert_eq!(d.try_lease_at("a/next", at), Err(NoLease::Cap));
         }
     }
 
