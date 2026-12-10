@@ -111,10 +111,20 @@ export function trim(value: string): string {
 
 /**
  * Bidi overrides and isolates can reorder or hide text; zero-width and BOM
- * characters can hide it; line and paragraph separators break lines.
+ * characters, fillers, soft hyphens and tag characters can hide it; line and
+ * paragraph separators break lines.
  */
 function isForbiddenFormat(cp: number): boolean {
   return (
+    cp === 0x00ad ||
+    cp === 0x034f ||
+    cp === 0x061c ||
+    cp === 0x115f ||
+    cp === 0x1160 ||
+    cp === 0x180e ||
+    cp === 0x3164 ||
+    cp === 0xffa0 ||
+    (cp >= 0x206a && cp <= 0x206f) ||
     cp === 0x200b ||
     cp === 0x200e ||
     cp === 0x200f ||
@@ -124,6 +134,11 @@ function isForbiddenFormat(cp: number): boolean {
     cp === 0xfeff ||
     (cp >= 0xfff9 && cp <= 0xfffb)
   )
+}
+
+/** Tag characters: invisible in text (they belong only in subdivision flag emoji). */
+function isTag(cp: number): boolean {
+  return cp >= 0xe0000 && cp <= 0xe007f
 }
 
 /** Unicode general category Cc. */
@@ -148,11 +163,12 @@ function text(field: string, value: unknown, min: number, max: number): string {
   // Cheap bound first, so a huge string is never walked character by character.
   // NFD input can be longer than its NFC form, hence the extra room.
   if (trimmed.length > max * 8) throw new CardValidationError(field, 'too long')
+  if (!trimmed.isWellFormed()) throw new CardValidationError(field, 'contains control or hidden characters')
   const nfc = trimmed.normalize('NFC')
   const cps = codePoints(nfc)
   if (cps.length < min) throw new CardValidationError(field, 'required')
   if (cps.length > max) throw new CardValidationError(field, 'too long')
-  if (cps.some((cp) => isControl(cp) || isForbiddenFormat(cp))) {
+  if (cps.some((cp) => isControl(cp) || isForbiddenFormat(cp) || isTag(cp))) {
     throw new CardValidationError(field, 'contains control or hidden characters')
   }
   return nfc

@@ -10,6 +10,7 @@
 import { blake3 } from '@noble/hashes/blake3.js'
 import type { Card, Format, Locale } from './validate.ts'
 
+/** The derivation context, unchanged from the first service so existing keys stay valid. */
 const CONTEXT = new TextEncoder().encode('speed socialcards key v1')
 /** Hex characters of the hash kept in the key (128 bits). */
 const HASH_HEX = 32

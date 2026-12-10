@@ -54,6 +54,11 @@ describe('text and emoji', () => {
       template: { kind: 'emoji', emoji: '😀', title: 'Visage souriant', subtitle: '', label: 'U+1F600', address: '' },
     })
   })
+  test('refuses hidden characters and lone surrogates in text', () => {
+    for (const bad of ['a\u00adb', 'a\u061cb', 'a\u3164b', 'a\u{e0041}b', 'a\ud800b']) {
+      expect(() => validateCard(emoji('😀', bad))).toThrow(CardValidationError)
+    }
+  })
   test('normalizes to NFC', () => {
     expect(validateCard(emoji('😀', 'Café'))).toEqual(validateCard(emoji('😀', 'Café')))
   })

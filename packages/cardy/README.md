@@ -133,6 +133,15 @@ const myTheme: Theme = {
 | `page.emoji` | up to 4 |
 | `address` | a host name and path, no scheme or spaces, up to 80; shown in the footer instead of the theme's domain |
 
+Text is trimmed and NFC-normalised. Control characters, bidi overrides and other hidden or invisible characters are refused. `key()` checks only the shape of an emoji; `render()` also checks that the emoji has art, so render before you store.
+
+## Safety
+
+- User text is only ever drawn as text: nothing in a card is fetched, and image sources are bytes you supply.
+- A card shows whatever title and address it is given, so draw cards only for your own content (a page, an item), not for free text from any visitor.
+- Rendering costs CPU, and every distinct card is a new stored file: put the route behind your own sign-in or rate limit if visitors can choose what is drawn.
+- Errors (`CardValidationError`) name the field and the rule, never the value.
+
 ## Licenses
 
 Code: MIT. Fonts: Noto Sans and Bagel Fat One, SIL Open Font License (`fonts/`). Emoji: Noto Emoji, Apache 2.0 (`assets/`).
