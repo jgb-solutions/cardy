@@ -70,6 +70,8 @@ jobs:
         run: bun run generate && git diff --exit-code packages/harness/src/gen
       - run: bunx --bun buf lint
       - run: bun run check
+      - name: Build the npm package
+        run: bun run --filter @jgb-solutions/cardy build
       - name: End-to-end test (Bun harness against the debug binary)
         run: bun run test
         timeout-minutes: 5

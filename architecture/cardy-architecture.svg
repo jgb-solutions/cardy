@@ -14,7 +14,7 @@
   </defs>
   <rect width="1600" height="1240" fill="#fff8e7"/><rect width="1600" height="1240" fill="url(#dots)"/>
   <g transform="rotate(-1.2 800 80)"><rect x="38" y="30" width="1524" height="104" fill="#1a1a1a"/><rect x="30" y="22" width="1524" height="104" fill="#ff5c8a" class="panel"/><text x="60" y="96" class="title" style="fill:#fff">CARDY</text><text x="560" y="72" class="sub" style="fill:#fff;font-weight:700">How the whole thing works!</text><text x="560" y="104" class="sub" style="fill:#fff">A small, fast Rust service for share cards and stream frames</text></g>
-  <g><rect x="38" y="168" width="340" height="340" fill="#1a1a1a"/><rect x="30" y="160" width="340" height="340" fill="#fff" class="panel"/><text x="50" y="198" class="ph">1. Who uses it</text><text x="50" y="224" class="s">Apps call it; social networks see the result</text></g>
+  <g><rect x="38" y="168" width="340" height="340" fill="#1a1a1a"/><rect x="30" y="160" width="340" height="340" fill="#fff" class="panel"/><text x="50" y="198" class="ph">1. Who uses it</text><text x="50" y="224" class="s">Apps call or import it; networks see the cards</text></g>
   <rect x="60" y="262" width="134" height="88" rx="6" fill="#4fc3f7" class="box"/><rect x="70" y="272" width="114" height="64" fill="#fff" class="box" style="stroke-width:2"/><text x="127" y="312" text-anchor="middle" class="s">app server</text><path d="M48 350 h158 l-12 18 h-134 z" fill="#ddd" class="box"/>
   <rect x="232" y="250" width="76" height="126" rx="14" fill="#4fc3f7" class="box"/><rect x="242" y="264" width="56" height="90" rx="4" fill="#fff" class="box" style="stroke-width:2"/><text x="270" y="315" text-anchor="middle" class="s" style="font-weight:700">feed</text>
   <text x="127" y="390" text-anchor="middle" class="tiny">Workers · Bun · Node · Deno</text>
@@ -39,7 +39,8 @@
   <rect x="910" y="546" width="632" height="110" rx="10" fill="#d6c8ff" class="box" style="stroke-width:2.5"/><text x="924" y="572" class="h">Out to the world</text><text x="924" y="596" class="s">The bucket's domain and a CDN serve each card.</text><text x="924" y="617" class="s">The same request always gives the same URL, so caches never go stale.</text><text x="924" y="638" class="s">Health and metrics stay internal; errors go to a Sentry-style tracker.</text>
   <text x="912" y="690" class="s">Written in Rust, edition 2024. Image: distroless, non-root,</text>
   <text x="912" y="712" class="s">read-only; the emoji database is built into it.</text>
-  <text x="912" y="744" class="tiny">The binary and settings still carry the first name, speed.</text>
+  <text x="912" y="738" class="s">Or in-process: @jgb-solutions/cardy on npm, same cards and keys.</text>
+  <text x="912" y="760" class="tiny">The binary and settings still carry the first name, speed.</text>
   <g><rect x="38" y="538" width="800" height="240" fill="#1a1a1a"/><rect x="30" y="530" width="800" height="240" fill="#fff" class="panel"/><rect x="30" y="530" width="800" height="240" fill="url(#dotsPink)"/><text x="50" y="568" class="ph">4. Where its data comes from</text><text x="50" y="594" class="s">Everything is bundled or sent in; nothing is fetched</text></g>
   <rect x="52" y="612" width="230" height="140" rx="10" fill="#ffb4b4" class="box" style="stroke-width:2.5"/><text x="66" y="638" class="h">Bundled in</text><text x="66" y="662" class="s">Fonts (open licence)</text><text x="66" y="683" class="s">Noto emoji art</text><text x="66" y="704" class="s">One brand theme per app</text><text x="66" y="725" class="s">(a demo theme to copy)</text>
   <rect x="296" y="612" width="250" height="140" rx="10" fill="#ffd93d" class="box" style="stroke-width:2.5"/><text x="310" y="638" class="h">Sent with the call</text><text x="310" y="662" class="s">Cards: language, title,</text><text x="310" y="683" class="s">emoji or text to draw</text><text x="310" y="704" class="s">Frames: ~3 s of video</text><text x="310" y="725" class="s">segments, sent by the app</text>
@@ -68,6 +69,7 @@
   <text x="1110" y="996" class="s">2 features: social cards, stream frames</text>
   <text x="1110" y="1026" class="s">Release binary 26 MiB; image 23.8 MB compressed</text>
   <text x="1110" y="1056" class="s">Cards are 35–50 KB PNGs; frames ~200–300 KB</text>
+  <text x="1110" y="1084" class="s">npm package: ~2 ms a card native, ~8 ms wasm</text>
   <rect x="1110" y="1100" width="410" height="80" rx="10" fill="#fff3c4" class="box" style="stroke-width:2.5"/><text x="1124" y="1126" class="h">Stored, not streamed</text><text x="1124" y="1150" class="s">Drawn once, written to the bucket, then just served.</text>
-  <text x="800" y="1230" text-anchor="middle" class="tiny">Drawn by Control Center · 2026-12-07 · source: README.md, Cargo.toml, Dockerfile, docs/, proto/, .github/workflows/ci.yml (main @ 21438b6)</text>
+  <text x="800" y="1230" text-anchor="middle" class="tiny">Drawn by Control Center · 2026-12-07, updated 2026-12-10 · source: README.md, Cargo.toml, Dockerfile, docs/, proto/, packages/cardy/, .github/workflows/ci.yml</text>
 </svg>
