@@ -16,7 +16,7 @@ import {
   createStreamFramesClient,
   Variant,
 } from "../src/index.js";
-import { type Speed, startSpeed } from "./server.js";
+import { SETUP_TIMEOUT_MS, type Speed, startSpeed } from "./server.js";
 
 const TOKEN = "TestTvAppApp01234567"; // gitleaks:allow (test fixture)
 const FIXTURES = resolve(
@@ -49,7 +49,7 @@ beforeAll(async () => {
     },
   );
   await client().setChannels({ channelIds: CHANNELS });
-});
+}, SETUP_TIMEOUT_MS);
 
 afterAll(() => {
   speed?.stop();
