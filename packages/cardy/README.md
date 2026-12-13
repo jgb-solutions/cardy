@@ -145,7 +145,30 @@ Text is trimmed and NFC-normalised. Control characters, bidi overrides and other
 
 ## Compiled Bun binaries
 
-In a `bun build --compile` binary the package's files aren't on disk: the fonts and emoji are looked up next to `import.meta.url`, which points into the binary, and takumi's native renderer (a `.node` file) can't be found either. Ship four files beside the binary and point Cardy at them:
+In a `bun build --compile` binary the package's files aren't on disk. The default entry looks for its fonts and emoji next to `import.meta.url`, which points into the binary, and it can't find takumi's native renderer (a `.node` file) either. Two ways work, both tested with a binary run away from any `node_modules`:
+
+| | WebAssembly, one file | Native, files beside the binary |
+|---|---|---|
+| Ships | the binary alone | the binary and a `cardy-assets/` folder |
+| Setup | three imports | copy four files, set one environment variable |
+| Speed | about 8 ms a card | about 2 ms a card |
+
+**WebAssembly, one file.** Import the `/wasm` entry, and embed the fonts and emoji with Bun's file imports: `bun build --compile` packs them into the binary, and the wasm renderer is in it already.
+
+```ts
+import { artFromTar, createCardy } from '@jgb-solutions/cardy/wasm'
+import notoSans from '@jgb-solutions/cardy/fonts/NotoSans-wdth-wght.ttf' with { type: 'file' }
+import bagelFatOne from '@jgb-solutions/cardy/fonts/BagelFatOne-Regular.ttf' with { type: 'file' }
+import emoji from '@jgb-solutions/cardy/assets/noto-emoji-svg.tar.zst' with { type: 'file' }
+
+const bytes = (path: string) => Bun.file(path).bytes()
+const cardy = await createCardy({
+  fonts: { notoSans: await bytes(notoSans), bagelFatOne: await bytes(bagelFatOne) },
+  art: artFromTar(Bun.zstdDecompressSync(await bytes(emoji))),
+})
+```
+
+**Native, files beside the binary.** Faster, for apps that draw many cards. Copy the fonts, the emoji and the renderer of the machine the binary runs on next to it:
 
 ```bash
 bun build --compile src/server.ts --outfile dist/server
@@ -156,7 +179,7 @@ cp node_modules/@jgb-solutions/cardy/fonts/*.ttf \
    dist/cardy-assets/
 ```
 
-Pick the `@takumi-rs/core-*` package of the machine the binary runs on (`linux-x64-gnu`, `linux-arm64-gnu`, `linux-x64-musl`, `darwin-arm64`, …). With `--target` cross-compiles, install it with `bun add -d @takumi-rs/core-linux-x64-gnu` first.
+Pick the `@takumi-rs/core-*` package that matches where the binary runs (`linux-x64-gnu`, `linux-arm64-gnu`, `linux-x64-musl`, `darwin-arm64`, …). For a `--target` cross-compile, install it first with `bun add -d @takumi-rs/core-linux-x64-gnu`.
 
 ```ts
 import { dirname, join } from 'node:path'
@@ -165,7 +188,9 @@ import { createCardy } from '@jgb-solutions/cardy'
 const cardy = await createCardy({ assetsDir: join(dirname(process.execPath), 'cardy-assets') })
 ```
 
-Then set `TAKUMI_CORE_TARGET` to the `.node` file's absolute path in the process's environment (Docker `ENV`, the systemd unit, or the shell), for example `TAKUMI_CORE_TARGET=/app/cardy-assets/core.linux-x64-gnu.node`. It must be set before the binary starts: the bundled renderer loads before your own code runs, so setting `process.env` in the app is too late. This recipe is tested for cards. Stream frames in a compiled binary are not tested yet: they also load sharp, which has native files of its own.
+Then set `TAKUMI_CORE_TARGET` to the `.node` file's absolute path in the process's environment (Docker `ENV`, the systemd unit or the shell), for example `TAKUMI_CORE_TARGET=/app/cardy-assets/core.linux-x64-gnu.node`. It has to be there before the binary starts: the bundled renderer loads before your own code runs, so setting `process.env` in the app is too late.
+
+Both are tested for cards. Stream frames in a compiled binary are not tested yet: they also load sharp, which has native files of its own.
 
 ## Stream frames
 
