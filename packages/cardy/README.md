@@ -6,7 +6,7 @@ Share cards (`og:image`, `twitter:image`) drawn in your own server, with no serv
 - **Four languages.** English, French, Spanish and Haitian Creole, with each language's line breaking and the Noto emoji set.
 - **Drawn on request.** A route renders the card when it's asked for and sends the PNG with a long `cache-control`, so your CDN keeps it. No bucket, no storage step.
 - **Checked input.** Text is trimmed, normalized and bounded; control and direction-override characters, unknown emoji and URLs with a scheme are refused with a `CardValidationError` that names the field and the rule, never the value.
-- **Stream frames.** `@jgb-solutions/cardy/frames` turns about 3 s of a live stream's segments into a silent loop (animated WebP) and a still, with the system's ffmpeg: the Rust service's stream-frame endpoint, in TypeScript.
+- **Stream frames.** `@jgb-solutions/cardy/frames` turns about 3 s of a live stream's segments into a looping WebP and a still, with a prebuilt Rust module and a minimal ffmpeg fenced by seccomp and rlimits. Linux only, nothing to compile or install besides the package.
 - **Fast.** About 2 ms per card with the native renderer and 8 ms with WebAssembly, on an Apple M4 (`bun run bench`).
 
 ## Install
@@ -207,33 +207,46 @@ Both are tested for cards. Stream frames in a compiled binary are not tested yet
 
 ## Stream frames
 
-A silent loop (animated WebP, 10 frames a second, up to 3 s) and a still (WebP of its first frame) from a live stream's last segments, for a channel's preview. MPEG-TS segments, or fMP4 with its init section; H.264 or HEVC. Black and flat frames at the start are skipped, and the result is fitted in 640×360. The Rust service does the same; this is its TypeScript port.
+A looping animated WebP (10 frames a second, up to 3 s) and a WebP still from a live stream's last segments, for a channel's preview. MPEG-TS segments, or fMP4 with its init section; H.264, HEVC or MPEG-2. Black and flat frames at the start are skipped, and the result is fitted in 640×360.
 
-In beta: `bun add @jgb-solutions/cardy@next` until it reaches `latest`. It needs **ffmpeg** on the machine (or its path), and **sharp** for the animated WebP: `Bun.Image` writes the still, but it has no animated encode yet. sharp is an optional peer, so card-only users don't install it.
+The work is done by a Rust Node-API module and a minimal static ffmpeg it runs inside a fence ([crates/](https://github.com/jgb-solutions/cardy/tree/main/crates)). Both come prebuilt in a platform package that npm, Bun and pnpm install on their own as an optional dependency: `@jgb-solutions/cardy-frames-linux-x64-gnu` or `-linux-arm64-gnu`. Nothing is compiled on install, and you don't need ffmpeg on the machine. **Linux with glibc 2.36+ only** (Debian 12, Ubuntu 23.04 and later): elsewhere `loadStreamFrames` returns `null`. Card-only users and Workers never load it: it's only in the `/frames` entry.
 
-```bash
-bun add @jgb-solutions/cardy sharp
-```
+In beta: `bun add @jgb-solutions/cardy@next` until it reaches `latest`.
 
 ```ts
-import { BusyError, createStreamFrames, InvalidSegments } from '@jgb-solutions/cardy/frames'
+import { loadStreamFrames } from '@jgb-solutions/cardy/frames'
 
-const frames = createStreamFrames() // ffmpeg from PATH, 10 s timeout, 2 at a time, 8 waiting
+// Once, at startup: loads the module and sets up the fence. null off Linux (a Mac, say).
+const frames = loadStreamFrames()
 
-// The last two or three segments of the stream's playlist, as bytes.
-const clip = await frames.extract({ segments: [seg1, seg2] }) // fMP4: { segments, init }
-if (clip) {
+// The newest 1 to 4 segments of the stream's playlist, as bytes (fMP4: pass the init section too).
+const result = await frames?.render([seg1, seg2])
+if (result?.ok) {
   // A clip is made every few minutes, not per request: keep the latest one where your pages read it.
-  await Bun.write(`/srv/live/${channel}/loop.webp`, clip.loop)
-  await Bun.write(`/srv/live/${channel}/still.webp`, clip.still)
+  await Bun.write(`/srv/live/${channel}/loop.webp`, result.frames.loop)
+  await Bun.write(`/srv/live/${channel}/still.webp`, result.frames.still)
+} else if (result) {
+  console.log(result.error) // invalid, too_big, not_ts_or_mp4, no_frame, timeout, busy or unavailable
 }
 ```
 
-`createStreamFrames` finds ffmpeg on your PATH once, and throws `GrabError` (`spawn`) if it isn't there; pass `{ ffmpeg: '/path/to/ffmpeg' }` otherwise. `extract` returns `null` when no frame is usable (a black slate, a single colour, or nothing ffmpeg could decode). It throws `InvalidSegments` for input refused before decoding (up to 4 segments, 8 MiB in all, a 256 KiB init section, TS or fMP4 only), `BusyError` when every slot and the queue are full, `GrabError` (`timeout`, `spawn`) and `EncodeError`. Messages name the rule, never the bytes. About 75–100 ms per clip on an Apple M4 (`bun run bench:frames`).
+`render` never throws; it answers `{ ok: true, frames: { loop, still, width, height } }` or `{ ok: false, error }`:
 
-**Where it runs:** Bun 1.2+ and Node 22.15+ on Linux and macOS. Not on Workers, Vercel Edge or in browsers: they can't start a process.
+| Code | Meaning |
+|---|---|
+| `invalid` | 0 or more than 4 segments, or an empty one |
+| `too_big` | over 8 MiB of segments, a 256 KiB init section, or a picture too big |
+| `not_ts_or_mp4` | the segments aren't MPEG-TS or (fragmented) MP4 |
+| `no_frame` | nothing decodable, or only black or single-colour frames |
+| `timeout` | the decode took over 15 s |
+| `busy` | two renders are already running (each may use 256 MiB) |
+| `unavailable` | ffmpeg can't run, or the module failed (reported to `onError`, `console.error` by default) |
 
-**Isolation.** ffmpeg reads only from its stdin (`-protocol_whitelist pipe`), writes only to its stdout, runs with an empty environment, one filter thread and a pixel cap, and is killed on timeout or when its output passes the cap. On Linux, it starts through util-linux's `prlimit` when installed (address space, CPU time, no core dumps, no file writes) with a raised OOM score, and warns once if `prlimit` is missing. macOS has no such limits: only the timeout and the output cap. A child still running when your process exits is not killed for you (the Rust service kills it); on Linux its CPU limit ends it. The Rust service also applies a seccomp filter; this package can't, so treat segments as untrusted and run it in a container or a separate process with few rights if they come from strangers. Give it segments from streams you chose (your own channel list), not URLs from visitors.
+**Paths.** By default the module and ffmpeg come from the installed platform package. `STREAM_FRAMES_MODULE` and `FFMPEG_PATH`, or the `modulePath` and `ffmpegPath` options, point elsewhere. A compiled Bun binary has no `node_modules`: copy `stream-frames.node` and `ffmpeg` from the platform package next to it (in your Docker image, say) and pass their paths.
+
+**The fence.** The segments come from other people's streams, so ffmpeg is treated as hostile: bytes in on stdin and frames out on stdout, no files, the pipe protocol only, a fixed demuxer, one thread and an empty environment; rlimits (256 MiB of address space, 15 s of CPU, no core dumps or file writes, 32 file descriptors); a seccomp filter (no sockets, no opening files for writing, no signals or ptrace to other processes); an OOM score of 1000; killed after 15 s, output capped. `loadStreamFrames` compiles the filter and makes your process non-dumpable, so a compromised ffmpeg can't read its memory. Still, fetch segments only from streams you chose (your own channel list), never from URLs visitors send.
+
+**ffmpeg's licence.** The platform packages ship an LGPL-2.1-or-later ffmpeg build (no GPL, version3 or nonfree parts), with its licence, its source tarball's URL and checksum, and its exact configure line (`FFMPEG.txt`). The rest is MIT.
 
 ## Safety
 

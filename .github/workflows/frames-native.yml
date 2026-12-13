@@ -1,0 +1,91 @@
+name: Frames native
+
+# The native half of @jgb-solutions/cardy/frames: the stream-frames Node-API module and its minimal ffmpeg
+# (crates/, docs/STREAM-FRAMES.md), for linux x64 and arm64. Built once per change of crates/: the build
+# is kept as an image tagged with git's tree hash of crates/ in this repo's container registry, and any
+# later run (main, the npm publish) pulls it instead of building again. The image build runs the
+# crate's fmt, clippy, tests (fixtures, the seccomp fence) and bench against that ffmpeg, and checks
+# ffmpeg has no network protocol and no GPL, version3 or nonfree part.
+#
+# GitHub-hosted runners only (public repo: never self-hosted). Actions are pinned to commit SHAs (the
+# comment names the tag they were).
+on:
+  pull_request:
+    paths: ['crates/**', '.github/workflows/frames-native.yml']
+  push:
+    branches: [main]
+    paths: ['crates/**', '.github/workflows/frames-native.yml']
+  workflow_dispatch:
+  # The npm publish calls it for the files it ships.
+  workflow_call:
+    outputs:
+      hash:
+        description: git's tree hash of crates/ (16 characters)
+        value: ${{ jobs.native.outputs.hash }}
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      hash: ${{ steps.hash.outputs.hash }}
+    env:
+      # A fork's pull request can't write to the registry: it builds and tests, and keeps nothing.
+      CAN_PUSH: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Hash of crates/
+        id: hash
+        run: |
+          hash=$(git rev-parse --short=16 HEAD:crates)
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}/frames-native:$hash-${{ matrix.arch }}" >> "$GITHUB_ENV"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: env.CAN_PUSH == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Built already?
+        id: have
+        run: |
+          if docker buildx imagetools inspect "$IMAGE" > /dev/null 2>&1; then
+            echo "built=true" >> "$GITHUB_OUTPUT"
+            echo "Reusing $IMAGE"
+          fi
+      - name: Build, test and keep (once per change of crates/)
+        if: steps.have.outputs.built != 'true'
+        run: docker buildx build -f crates/Dockerfile crates --progress plain --tag "$IMAGE" --output "type=image,push=$CAN_PUSH"
+      - name: Take the files out
+        if: env.CAN_PUSH == 'true'
+        run: |
+          id=$(docker create "$IMAGE" /none)
+          mkdir out
+          for f in stream-frames.node ffmpeg COPYING.LGPLv2.1 FFMPEG.txt; do docker cp "$id:/$f" "out/$f"; done
+          docker rm "$id"
+          file out/stream-frames.node out/ffmpeg
+          cat out/FFMPEG.txt
+          grep -q 'LGPL-2.1' out/FFMPEG.txt
+          ! grep -qE 'enable-(gpl|nonfree|version3)' out/FFMPEG.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: env.CAN_PUSH == 'true'
+        with:
+          name: frames-native-linux-${{ matrix.arch }}-gnu
+          path: out/
+          retention-days: 7
+          if-no-files-found: error
