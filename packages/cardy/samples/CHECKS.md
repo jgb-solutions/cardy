@@ -49,20 +49,20 @@ These hold by construction in src/stage.ts, for every card:
 
 | Card | Size | Bytes | < 300 KB |
 |---|---|---|---|
-| cinetta-en-long.png | 1200×630 | 142 KB | pass |
+| cinetta-en-long.png | 1200×630 | 140 KB | pass |
 | cinetta-en-short.png | 1200×630 | 94 KB | pass |
-| cinetta-en-home.png | 1200×630 | 117 KB | pass |
+| cinetta-en-home.png | 1200×630 | 116 KB | pass |
 | cinetta-fr-long.png | 1200×630 | 135 KB | pass |
-| cinetta-fr-short.png | 1200×630 | 100 KB | pass |
-| cinetta-es-long.png | 1200×630 | 124 KB | pass |
-| cinetta-es-person.png | 1200×630 | 99 KB | pass |
+| cinetta-fr-short.png | 1200×630 | 99 KB | pass |
+| cinetta-es-long.png | 1200×630 | 123 KB | pass |
+| cinetta-es-person.png | 1200×630 | 98 KB | pass |
 | onair-en-long.png | 1200×630 | 102 KB | pass |
 | onair-en-short.png | 1200×630 | 93 KB | pass |
 | onair-fr-long.png | 1200×630 | 105 KB | pass |
 | onair-es-long.png | 1200×630 | 111 KB | pass |
 | onair-es-short.png | 1200×630 | 95 KB | pass |
-| cinetta-en-footer-path.png | 1200×630 | 141 KB | pass |
-| cinetta-en-four-genres.png | 1200×630 | 126 KB | pass |
+| cinetta-en-footer-path.png | 1200×630 | 140 KB | pass |
+| cinetta-en-four-genres.png | 1200×630 | 125 KB | pass |
 | top-facts-ranking-wide.png | 1200×630 | 59 KB | pass |
 | top-facts-ranking-tall.png | 1080×1350 | 85 KB | pass |
 | top-facts-ranking-long-rows.png | 1200×630 | 60 KB | pass |
