@@ -4,7 +4,7 @@ import { copyFile, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createCardy } from '../src/native.ts'
-import { CASES, diffRatio, GOLDEN, MAX_DIFF_RATIO } from './cases.ts'
+import { CASES, diffRatio, goldenFile, MAX_DIFF_RATIO } from './cases.ts'
 
 const pkg = (p: string) => new URL(`../${p}`, import.meta.url).pathname
 let dir: string
@@ -20,7 +20,7 @@ test('cards draw the same from a flat assets folder', async () => {
   const cardy = await createCardy({ assetsDir: dir })
   const [name, input] = CASES[0]!
   const { png } = await cardy.render(input)
-  const golden = await Bun.file(new URL(`${name}.png`, GOLDEN)).bytes()
+  const golden = await Bun.file(goldenFile(name)).bytes()
   expect(diffRatio(png, golden)).toBeLessThanOrEqual(MAX_DIFF_RATIO)
 })
 

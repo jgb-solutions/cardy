@@ -26,6 +26,10 @@ export type Measurer = {
 /** Code points a TrueType/OpenType font maps (cmap formats 4 and 12). */
 export function cmapCodePoints(font: Uint8Array): (cp: number) => boolean {
   const view = new DataView(font.buffer, font.byteOffset, font.byteLength)
+  // WOFF and WOFF2 are compressed: their cmap can't be read without unpacking. Treat every character as
+  // present; the renderer measures each one in this family (and falls back itself for missing glyphs).
+  const magic = font.byteLength >= 4 ? view.getUint32(0) : 0
+  if (magic === 0x774f4646 /* wOFF */ || magic === 0x774f4632 /* wOF2 */) return () => true
   const numTables = view.getUint16(4)
   let cmap = -1
   for (let i = 0; i < numTables; i++) {

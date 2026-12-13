@@ -1,7 +1,7 @@
 {
   "name": "@jgb-solutions/cardy",
-  "version": "0.2.0-beta.0",
-  "description": "Share cards (Open Graph images) drawn with takumi: emoji and page templates in English, French, Spanish and Haitian Creole, with stable storage keys. Also stream frames: a looping WebP and a still from a live stream's segments, with a prebuilt Rust module and a minimal ffmpeg (Linux).",
+  "version": "0.3.0-beta.0",
+  "description": "Share cards (Open Graph images) drawn with takumi: emoji, page and ranking templates in English, French, Spanish and Haitian Creole, with stable storage keys. Also stream frames: a looping WebP and a still from a live stream's segments, with a prebuilt Rust module and a minimal ffmpeg (Linux).",
   "license": "MIT",
   "repository": {
     "type": "git",

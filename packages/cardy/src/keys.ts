@@ -16,7 +16,7 @@ const CONTEXT = new TextEncoder().encode('speed socialcards key v1')
 const HASH_HEX = 32
 
 const LOCALE_NUMBER: Record<Locale, number> = { en: 1, fr: 2, es: 3, ht: 4 }
-const FORMAT_NUMBER: Record<Format, number> = { link: 1, square: 2, portrait: 3, story: 4 }
+const FORMAT_NUMBER: Record<Format, number> = { link: 1, square: 2, portrait: 3, story: 4, tall: 5 }
 
 const encoder = new TextEncoder()
 const APP = /^[a-z0-9-]{1,63}$/
@@ -76,16 +76,32 @@ export function canonicalBytes(card: Card): Uint8Array {
     inner.stringField(3, t.subtitle)
     inner.stringField(4, t.label)
     inner.stringField(5, t.address)
-  } else {
+  } else if (t.kind === 'page') {
     inner.stringField(1, t.title)
     inner.stringField(2, t.subtitle)
     inner.repeatedString(3, t.emoji)
     inner.stringField(4, t.address)
+    // New in 0.3 (no Rust counterpart): empty ones are left out, so older page cards keep their keys.
+    inner.stringField(5, t.label)
+    inner.stringField(6, t.labelEmoji)
+  } else {
+    inner.stringField(1, t.emoji)
+    inner.stringField(2, t.title)
+    inner.stringField(3, t.highlight)
+    inner.stringField(4, t.label)
+    for (const row of t.rows) {
+      const r = new Writer()
+      r.stringField(1, row.title)
+      r.stringField(2, row.subtitle)
+      inner.bytesField(5, r.finish())
+    }
+    inner.stringField(6, t.updated)
   }
   const outer = new Writer()
   outer.enumField(1, LOCALE_NUMBER[card.locale])
   outer.enumField(2, FORMAT_NUMBER[card.format])
-  outer.bytesField(t.kind === 'emoji' ? 10 : 11, inner.finish())
+  // Ranking (12) is TS only, like the page chip: the Rust service's proto has no such card yet.
+  outer.bytesField(t.kind === 'emoji' ? 10 : t.kind === 'page' ? 11 : 12, inner.finish())
   return outer.finish()
 }
 
