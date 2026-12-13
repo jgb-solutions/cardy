@@ -12,7 +12,7 @@
     },
     "packages/cardy": {
       "name": "@jgb-solutions/cardy",
-      "version": "0.1.0",
+      "version": "0.2.0-beta.0",
       "dependencies": {
         "@noble/hashes": "^2.5.0",
         "@takumi-rs/core": "2.22.1",
