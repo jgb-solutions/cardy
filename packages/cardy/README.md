@@ -118,8 +118,15 @@ const myTheme: Theme = {
   domain: 'example.com', // footer of a card without an address
   logo: { image: logoSvgBytes, width: 44, height: 44, text: 'My App' },
   colors: { background: '#FCC21B', ink: '#422B0D', tile: '#FFFFFF' },
+  // Optional: your brand fonts (TTF or OTF bytes). Leave out for Bagel Fat One and Noto Sans.
+  fonts: {
+    heading: { family: 'My Brand Display', data: headingFontBytes }, // titles and the logo name
+    body: { family: 'My Brand Text', data: bodyFontBytes }, // label, subtitle, footer (400 and 700)
+  },
 }
 ```
+
+A variable body font draws both weights; a single-weight file is made bold by the renderer. Characters a brand font lacks fall back to the bundled fonts. Changing fonts changes pixels, so bump `versions` with it. Check the font's licence allows embedding in images.
 
 ## Card input
 

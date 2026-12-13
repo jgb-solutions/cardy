@@ -69,7 +69,7 @@ const text = (value: string, style: Style): Node => ({ type: 'text', text: value
 const box = (children: Node[], style: Style): Node => ({ type: 'container', style, children })
 const image = (src: Uint8Array, style: Style): Node => ({ type: 'image', src, style })
 
-function root(theme: Theme, children: Node[]): Node {
+function root(theme: Theme, faces: Faces, children: Node[]): Node {
   return box(children, {
     display: 'flex',
     flexDirection: 'row',
@@ -79,7 +79,7 @@ function root(theme: Theme, children: Node[]): Node {
     padding: '64px 72px',
     backgroundColor: theme.colors.background,
     color: theme.colors.ink,
-    fontFamily: SANS_FAMILY,
+    fontFamily: faces.sansBold.family,
   })
 }
 
@@ -99,12 +99,12 @@ function tile(theme: Theme, art: Uint8Array): Node {
   })
 }
 
-function logo(theme: Theme): Node {
+function logo(theme: Theme, faces: Faces): Node {
   const { image: src, width, height, text: name } = theme.logo
   const mark = image(src, { width, height })
   if (name === undefined || name === '') return mark
   return box(
-    [mark, text(name, { fontFamily: HEADING_FAMILY, fontSize: 34, marginLeft: 14 })],
+    [mark, text(name, { fontFamily: faces.heading.family, fontSize: 34, marginLeft: 14 })],
     { display: 'flex', flexDirection: 'row', alignItems: 'center' },
   )
 }
@@ -116,7 +116,7 @@ function titleStyle(faces: Faces, title: string, width: number): Style {
       return n !== undefined && n <= max
     }) ?? (TITLE_STEPS[TITLE_STEPS.length - 1] as readonly [number, number, number])
   const [px, lineHeight, lines] = step
-  return { fontFamily: HEADING_FAMILY, fontSize: px, lineHeight, lineClamp: lines }
+  return { fontFamily: faces.heading.family, fontSize: px, lineHeight, lineClamp: lines }
 }
 
 const addressStyle = (px: number): Style => ({
@@ -160,7 +160,7 @@ function left(
   if (eyebrow !== '') middle.push(text(eyebrow, EYEBROW))
   middle.push(text(title, titleStyle(faces, title, width)))
   if (subtitle !== '') middle.push(text(subtitle, SUBTITLE))
-  return box([logo(theme), box(middle, COLUMN), footer(theme, faces, address, width)], LEFT)
+  return box([logo(theme, faces), box(middle, COLUMN), footer(theme, faces, address, width)], LEFT)
 }
 
 export function emojiCard(
@@ -168,7 +168,7 @@ export function emojiCard(
   faces: Faces,
   card: { art: Uint8Array; title: string; subtitle: string; label: string; address: string },
 ): Node {
-  return root(theme, [
+  return root(theme, faces, [
     left(theme, faces, card.label, card.title, card.subtitle, card.address, INNER_WIDTH - TILE_SPACE),
     tile(theme, card.art),
   ])
@@ -194,5 +194,5 @@ export function pageCard(
   }
   const children = [left(theme, faces, '', card.title, card.subtitle, card.address, width)]
   if (beside) children.push(beside)
-  return root(theme, children)
+  return root(theme, faces, children)
 }

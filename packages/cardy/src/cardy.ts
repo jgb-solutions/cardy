@@ -113,11 +113,25 @@ export async function createCardyWith(
   fonts: CardFonts,
   options: CardyOptions,
 ): Promise<Cardy> {
+  const theme = options.theme ?? demoTheme
   await renderer.registerFont({ data: fonts.notoSans, generic: 'sans-serif' })
   await renderer.registerFont({ data: fonts.bagelFatOne, generic: 'fantasy' })
-  const faces: Faces = {
-    heading: new Face(HEADING_FAMILY, 400, cmapCodePoints(fonts.bagelFatOne)),
-    sansBold: new Face(SANS_FAMILY, 700, cmapCodePoints(fonts.notoSans)),
+  const own = theme.fonts ?? {}
+  for (const f of [own.heading, own.body]) {
+    if (!f) continue
+    if (!/^[\p{L}\p{N} ._-]{1,63}$/u.test(f.family) || f.family.trim() !== f.family) {
+      throw new TypeError('theme font family: 1 to 63 letters, digits, spaces, dots, dashes or underscores')
+    }
+    if (!(f.data instanceof Uint8Array) || f.data.length === 0) throw new TypeError('theme font data: font file bytes')
+    await renderer.registerFont({ data: f.data, name: f.family })
   }
-  return new Cardy(renderer, faces, options.theme ?? demoTheme, options.art)
+  const faces: Faces = {
+    heading: own.heading
+      ? new Face(own.heading.family, 400, cmapCodePoints(own.heading.data))
+      : new Face(HEADING_FAMILY, 400, cmapCodePoints(fonts.bagelFatOne)),
+    sansBold: own.body
+      ? new Face(own.body.family, 700, cmapCodePoints(own.body.data))
+      : new Face(SANS_FAMILY, 700, cmapCodePoints(fonts.notoSans)),
+  }
+  return new Cardy(renderer, faces, theme, options.art)
 }

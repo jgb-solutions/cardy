@@ -5,6 +5,13 @@
  * pixels, so stored cards get new keys.
  */
 
+/** A brand font: one font file (TTF or OTF; a variable font covers every weight). */
+export type ThemeFont = {
+  /** Family name the card uses for it, 1 to 63 characters. */
+  family: string
+  data: Uint8Array
+}
+
 export type Theme = {
   /** Key namespace: `[a-z0-9-]`, 1 to 63 long. */
   app: string
@@ -25,6 +32,13 @@ export type Theme = {
     ink: string
     tile: string
   }
+  /**
+   * The app's own fonts. `heading`: titles and the logo name (default Bagel Fat
+   * One). `body`: the label, subtitle and footer, drawn at 400 and 700 (default
+   * Noto Sans). Characters a font lacks fall back to the bundled fonts. Bump
+   * `versions` when you change them: the pixels change.
+   */
+  fonts?: { heading?: ThemeFont | undefined; body?: ThemeFont | undefined } | undefined
 }
 
 const DEMO_LOGO =
