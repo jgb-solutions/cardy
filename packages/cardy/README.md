@@ -4,7 +4,7 @@ Share cards (`og:image`, `twitter:image`) drawn in your own server, with no serv
 
 - **Two templates.** An emoji card (one big emoji, a title, a subtitle, a label) and a page card (a title, a subtitle, up to four emoji), at 1200×630.
 - **Four languages.** English, French, Spanish and Haitian Creole, with each language's line breaking and the Noto emoji set.
-- **Stable keys.** `key` gives `<app>/socialcards/<format>/<locale>/<hash>.png`, the same for the same card, so you can store a card once and serve it from your bucket or CDN for good. The keys are the Rust service's, byte for byte.
+- **Drawn on request.** A route renders the card when it's asked for and sends the PNG with a long `cache-control`, so your CDN keeps it. No bucket, no storage step.
 - **Checked input.** Text is trimmed, normalized and bounded; control and direction-override characters, unknown emoji and URLs with a scheme are refused with a `CardValidationError` that names the field and the rule, never the value.
 - **Stream frames.** `@jgb-solutions/cardy/frames` turns about 3 s of a live stream's segments into a silent loop (animated WebP) and a still, with the system's ffmpeg: the Rust service's stream-frame endpoint, in TypeScript.
 - **Fast.** About 2 ms per card with the native renderer and 8 ms with WebAssembly, on an Apple M4 (`bun run bench`).
@@ -24,26 +24,39 @@ bun add @jgb-solutions/cardy
 
 The native entry reads its fonts and emoji from the package. The wasm entry has no file system, so you pass the fonts and a way to find emoji art.
 
-## TanStack Start server function
+## TanStack Start server route
+
+The page's `og:image` points at this route, for example `/og/emoji/face-with-tears-of-joy.png`. The card is drawn when a crawler asks for it, and the CDN keeps it after that.
 
 ```ts
-import { createServerFn } from '@tanstack/react-start'
+// src/routes/og/emoji/$slug[.]png.ts
+import { createFileRoute } from '@tanstack/react-router'
 import { createCardy, CardValidationError } from '@jgb-solutions/cardy'
 
 const cardy = createCardy({ theme: myTheme }) // once per process
 
-export const shareCard = createServerFn({ method: 'POST' })
-  .validator((input: { slug: string; title: string; emoji: string }) => input)
-  .handler(async ({ data }) => {
-    const c = await cardy
-    const card = c.validate({
-      locale: 'fr',
-      template: { kind: 'emoji', emoji: data.emoji, title: data.title, address: `example.com/fr/emoji/${data.slug}` },
-    })
-    const key = c.key(card)
-    if (!(await bucket.exists(key))) await bucket.put(key, (await c.render(card)).png, { contentType: 'image/png' })
-    return { url: `https://cdn.example.com/${key}` }
-  })
+export const Route = createFileRoute('/og/emoji/$slug.png')({
+  server: {
+    handlers: {
+      GET: async ({ params }) => {
+        const emoji = await findEmoji(params.slug) // your own data: never free text from the URL
+        if (!emoji) return new Response('Not found', { status: 404 })
+        try {
+          const { png } = await (await cardy).render({
+            locale: 'fr',
+            template: { kind: 'emoji', emoji: emoji.char, title: emoji.name, address: `example.com/fr/emoji/${params.slug}` },
+          })
+          return new Response(png, {
+            headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400, s-maxage=31536000' },
+          })
+        } catch (e) {
+          if (e instanceof CardValidationError) return new Response(`${e.field}: ${e.rule}`, { status: 400 })
+          throw e
+        }
+      },
+    },
+  },
+})
 ```
 
 ## SvelteKit `+server.ts`
@@ -70,7 +83,7 @@ export const GET: RequestHandler = async ({ params }) => {
 }
 ```
 
-Drawing on every request is fine behind a CDN; storing by `key` is cheaper when the same card is asked for often.
+Cards are fast enough to draw on every request (about 2 ms native, 8 ms WebAssembly), so there is nothing to store. When a card's content changes, put a version in its URL (`?v=2`, or the date it changed) so caches fetch the new one. `key()` still gives each card a stable name, if you ever want one.
 
 ## Cloudflare Worker (WebAssembly)
 
@@ -210,8 +223,9 @@ const frames = createStreamFrames() // ffmpeg from PATH, 10 s timeout, 2 at a ti
 // The last two or three segments of the stream's playlist, as bytes.
 const clip = await frames.extract({ segments: [seg1, seg2] }) // fMP4: { segments, init }
 if (clip) {
-  await bucket.put(`live/${channel}/loop.webp`, clip.loop)
-  await bucket.put(`live/${channel}/still.webp`, clip.still)
+  // A clip is made every few minutes, not per request: keep the latest one where your pages read it.
+  await Bun.write(`/srv/live/${channel}/loop.webp`, clip.loop)
+  await Bun.write(`/srv/live/${channel}/still.webp`, clip.still)
 }
 ```
 
@@ -225,7 +239,7 @@ if (clip) {
 
 - User text is only ever drawn as text: nothing in a card is fetched, and image sources are bytes you supply.
 - A card shows whatever title and address it is given, so draw cards only for your own content (a page, an item), not for free text from any visitor.
-- Rendering costs CPU, and every distinct card is a new stored file: put the route behind your own sign-in or rate limit if visitors can choose what is drawn.
+- Rendering costs CPU: draw cards only for things that exist in your data (look the slug up, 404 otherwise), so a visitor can't make you draw endless cards. Add a rate limit if visitors can choose what is drawn.
 - Errors (`CardValidationError`) name the field and the rule, never the value.
 
 ## Licenses
