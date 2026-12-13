@@ -140,7 +140,7 @@ Text is trimmed and NFC-normalised. Control characters, bidi overrides and other
 
 A silent loop (animated WebP, 10 frames a second, up to 3 s) and a still (WebP of its first frame) from a live stream's last segments, for a channel's preview. MPEG-TS segments, or fMP4 with its init section; H.264 or HEVC. Black and flat frames at the start are skipped, and the result is fitted in 640×360. The Rust service does the same; this is its TypeScript port.
 
-It needs **ffmpeg** on the machine (or its path), and **sharp** for the animated WebP: `Bun.Image` writes the still, but it has no animated encode yet. sharp is an optional peer, so card-only users don't install it.
+In beta: `bun add @jgb-solutions/cardy@next` until it reaches `latest`. It needs **ffmpeg** on the machine (or its path), and **sharp** for the animated WebP: `Bun.Image` writes the still, but it has no animated encode yet. sharp is an optional peer, so card-only users don't install it.
 
 ```bash
 bun add @jgb-solutions/cardy sharp
