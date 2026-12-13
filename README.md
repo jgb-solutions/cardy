@@ -35,7 +35,7 @@ Stream frames fetch nothing: your backend asks for work (`NextClips`, under a gl
 
 ## Or draw in your own server
 
-No service to run: [`@jgb-solutions/cardy`](packages/cardy/README.md) draws the same cards, with the same keys, in TypeScript on takumi's prebuilt native and WebAssembly renderers, for Bun, Node, Cloudflare Workers and other edge runtimes. Its tests match this repo's golden images pixel for pixel. Its `/frames` entry makes the same stream frames (loop and still) in Bun or Node, with your own ffmpeg and sharp.
+No service to run: [`@jgb-solutions/cardy`](packages/cardy/README.md) draws the same cards, with the same keys, in TypeScript on takumi's prebuilt native and WebAssembly renderers, for Bun, Node, Cloudflare Workers and other edge runtimes. Its tests match this repo's golden images pixel for pixel. Its `/frames` entry makes stream frames (loop and still) in Bun or Node on Linux, with a prebuilt Rust module and minimal ffmpeg installed as a platform package ([docs/STREAM-FRAMES.md](docs/STREAM-FRAMES.md)).
 
 ## Quick start
 
@@ -117,6 +117,7 @@ Reproduce the load table with `cargo build --release` and `SPEED_BIN=target/rele
 |---|---|
 | [docs/API.md](docs/API.md) | The RPCs, fields, limits and error codes |
 | [docs/CLIENTS.md](docs/CLIENTS.md) | Calling it from an app: deadlines, the fallback card, caching, mobile apps, stream frames |
+| [docs/STREAM-FRAMES.md](docs/STREAM-FRAMES.md) | Stream frames on npm: the Rust module and minimal ffmpeg, their platform packages, built once per change |
 | [docs/SELF-HOSTING.md](docs/SELF-HOSTING.md) | Running it: Docker, every setting, CDN rules, metrics, logs, load |
 | [docs/KEYS.md](docs/KEYS.md) | App tokens (making, hashing, rotating) and card design versions |
 | [docs/STORAGE.md](docs/STORAGE.md) | Storage keys, the bucket, the disk, why PNG, costs |

@@ -1,0 +1,23 @@
+[package]
+name = "stream-frames-node"
+version = "0.1.0"
+description = "Node-API wrapper of stream-frames, loaded by @jgb-solutions/cardy/frames."
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+napi = { version = "3.16.3", default-features = false, features = ["napi4"] }
+napi-derive = "3.7.2"
+stream-frames = { path = "../stream-frames" }
+tokio = { version = "1.54.1", features = ["rt"] }
+
+[build-dependencies]
+napi-build = "2.7.0"
+
+[lints]
+workspace = true

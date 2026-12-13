@@ -1,0 +1,25 @@
+[package]
+name = "stream-frames"
+version = "0.1.0"
+description = "HLS segments in, a looping WebP and a still out, through a fenced ffmpeg."
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+bytes = "1"
+libc = "0.2.191"
+libwebp-sys = { version = "0.14.5", default-features = false, features = ["std", "parallel"] }
+thiserror = "2"
+tokio = { version = "1.54.1", features = ["rt", "macros", "time", "process", "io-util"] }
+
+# The seccomp filter around ffmpeg (src/sandbox.rs).
+[target.'cfg(target_os = "linux")'.dependencies]
+seccompiler = "0.5.0"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

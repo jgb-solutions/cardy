@@ -40,7 +40,7 @@
   <text x="912" y="676" class="s">Written in Rust, edition 2024. Image: distroless, non-root,</text>
   <text x="912" y="696" class="s">read-only; the emoji database is built into it.</text>
   <text x="912" y="718" class="s">Or in-process: @jgb-solutions/cardy on npm, same cards and keys;</text>
-  <text x="912" y="738" class="s">its /frames entry makes stream frames with your own ffmpeg.</text>
+  <text x="912" y="738" class="s">its /frames entry: a prebuilt Rust module + LGPL ffmpeg (Linux).</text>
   <text x="912" y="757" class="tiny">The binary and settings still carry the first name, speed.</text>
   <g><rect x="38" y="538" width="800" height="240" fill="#1a1a1a"/><rect x="30" y="530" width="800" height="240" fill="#fff" class="panel"/><rect x="30" y="530" width="800" height="240" fill="url(#dotsPink)"/><text x="50" y="568" class="ph">4. Where its data comes from</text><text x="50" y="594" class="s">Everything is bundled or sent in; nothing is fetched</text></g>
   <rect x="52" y="612" width="230" height="140" rx="10" fill="#ffb4b4" class="box" style="stroke-width:2.5"/><text x="66" y="638" class="h">Bundled in</text><text x="66" y="662" class="s">Fonts (open licence)</text><text x="66" y="683" class="s">Noto emoji art</text><text x="66" y="704" class="s">One brand theme per app</text><text x="66" y="725" class="s">(a demo theme to copy)</text>
@@ -58,6 +58,7 @@
   <rect x="58" y="1066" width="464" height="42" rx="10" fill="#ffb4b4" class="box"/><text x="78" y="1093" class="t">4 · End-to-end test with a Bun client</text>
   <text x="58" y="1140" class="s">Runs on GitHub-hosted runners. The Dockerfile builds</text>
   <text x="58" y="1162" class="s">the image; where it runs is up to whoever hosts it.</text>
+  <text x="58" y="1184" class="s">npm frames: built once per change of crates/, x64 + arm64.</text>
   <g><rect x="588" y="808" width="470" height="400" fill="#1a1a1a"/><rect x="580" y="800" width="470" height="400" fill="#fff" class="panel"/><rect x="580" y="800" width="470" height="400" fill="url(#dotsBlue)"/><text x="600" y="838" class="ph">6. Scheduled jobs</text><text x="600" y="864" class="s">None run inside Cardy</text></g>
   <rect x="604" y="880" width="424" height="92" rx="10" fill="#e8f7ee" class="box" style="stroke-width:2.5"/><text x="618" y="906" class="h">The app drives the timing</text><text x="618" y="930" class="s">For stream frames, the app's backend asks for work</text><text x="618" y="951" class="s">(NextClips) on its own schedule, then sends video.</text>
   <rect x="604" y="990" width="424" height="86" rx="10" fill="#fff3c4" class="box" style="stroke-width:2.5"/><text x="618" y="1016" class="h">Nothing wakes on a timer</text><text x="618" y="1040" class="s">Cards are drawn when asked, once, then stored.</text>
@@ -72,5 +73,5 @@
   <text x="1110" y="1056" class="s">Cards are 35–50 KB PNGs; frames ~200–300 KB</text>
   <text x="1110" y="1084" class="s">npm: ~2 ms a card native, ~8 ms wasm; ~0.1 s a clip</text>
   <rect x="1110" y="1100" width="410" height="80" rx="10" fill="#fff3c4" class="box" style="stroke-width:2.5"/><text x="1124" y="1126" class="h">Stored, not streamed</text><text x="1124" y="1150" class="s">Drawn once, written to the bucket, then just served.</text>
-  <text x="800" y="1230" text-anchor="middle" class="tiny">Drawn by Control Center · 2026-12-07, updated 2026-12-10 · source: README.md, Cargo.toml, Dockerfile, docs/, proto/, packages/cardy/, .github/workflows/ci.yml</text>
+  <text x="800" y="1230" text-anchor="middle" class="tiny">Drawn by Control Center · 2026-12-07, updated 2026-12-13 · source: README.md, Cargo.toml, Dockerfile, crates/, docs/, proto/, packages/cardy/, .github/workflows/</text>
 </svg>

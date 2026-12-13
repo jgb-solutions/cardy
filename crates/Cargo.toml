@@ -1,0 +1,25 @@
+# Stream frames (a few seconds of a live channel as an animated WebP and a still), in Rust, loaded by
+# Bun or Node as a Node-API module, shipped prebuilt in @jgb-solutions/cardy/frames (docs/STREAM-FRAMES.md).
+# Moved from OnAir (2026-12-13), which had it from Speed (2026-12-06).
+# Built and tested only inside the Docker image (Dockerfile, stage `frames`), never on a dev machine.
+[workspace]
+resolver = "3"
+members = ["stream-frames", "stream-frames-node"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.92"
+publish = false
+license = "MIT"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+dbg_macro = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

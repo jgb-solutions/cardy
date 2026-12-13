@@ -53,7 +53,6 @@ jobs:
       - name: Use the minimal ffmpeg
         run: |
           echo "SPEED_TEST_FFMPEG=$HOME/.cache/speed-ffmpeg/bin/ffmpeg" >> "$GITHUB_ENV"
-          echo "FFMPEG_PATH=$HOME/.cache/speed-ffmpeg/bin/ffmpeg" >> "$GITHUB_ENV"
           "$HOME/.cache/speed-ffmpeg/bin/ffmpeg" -hide_banner -protocols
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
