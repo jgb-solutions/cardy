@@ -30,23 +30,29 @@ const MAX_TIMEOUT_MS = 120_000
 
 /** An absolute ffmpeg path: a bare name is looked up on this process's PATH. */
 function resolveFfmpeg(name: string): string {
-  if (isAbsolute(name)) return name
-  const found = whichOnPath(name)
-  if (!found) throw new GrabError('spawn', `${name} not found on PATH: pass its path as \`ffmpeg\``)
+  // Checked here: behind prlimit (Linux) a missing binary would only look like empty output.
+  const found = isAbsolute(name) ? (executable(name) ? name : undefined) : whichOnPath(name)
+  if (!found) throw new GrabError('spawn', `${name} not found or not executable: pass its path as \`ffmpeg\``)
   return found
 }
 
 function whichOnPath(name: string): string | undefined {
-  if (name.includes('/')) return resolve(name)
+  if (name.includes('/')) return executable(resolve(name)) ? resolve(name) : undefined
   for (const dir of (process.env.PATH ?? '').split(delimiter)) {
     if (!dir) continue
     const p = join(dir, name)
-    try {
-      accessSync(p, constants.X_OK)
-      if (statSync(p).isFile()) return p
-    } catch {}
+    if (executable(p)) return p
   }
   return undefined
+}
+
+function executable(p: string): boolean {
+  try {
+    accessSync(p, constants.X_OK)
+    return statSync(p).isFile()
+  } catch {
+    return false
+  }
 }
 
 export interface StreamFramesOptions {

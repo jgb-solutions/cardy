@@ -249,7 +249,7 @@ describe.skipIf(!FFMPEG)('end to end with ffmpeg', () => {
   test('ffmpeg is found on PATH, or creation fails', () => {
     expect(() => createStreamFrames({ ffmpeg: 'no-such-ffmpeg-here' })).toThrow(GrabError)
     expect(() => createStreamFrames({ ffmpeg: 'ls' })).not.toThrow()
-    expect(() => createStreamFrames({ timeoutMs: Infinity, ffmpeg: '/x' })).toThrow(RangeError)
+    expect(() => createStreamFrames({ timeoutMs: Infinity, ffmpeg: FFMPEG ?? 'ffmpeg' })).toThrow(RangeError)
   })
 
   test('non-byte segments are refused, not crashed on', async () => {
@@ -258,9 +258,13 @@ describe.skipIf(!FFMPEG)('end to end with ffmpeg', () => {
     await expect(f.extract(bad)).rejects.toBeInstanceOf(InvalidSegments)
   })
 
-  test('a missing ffmpeg is a spawn error', async () => {
-    const none = createStreamFrames({ ffmpeg: '/nonexistent/ffmpeg' })
-    const err = await none.extract({ segments: [await fixture('hevc-360p.ts')] }).catch((e: unknown) => e)
+  test('a missing ffmpeg is a spawn error at creation', () => {
+    let err: unknown
+    try {
+      createStreamFrames({ ffmpeg: '/nonexistent/ffmpeg' })
+    } catch (e) {
+      err = e
+    }
     expect((err as GrabError).code).toBe('spawn')
   })
 
