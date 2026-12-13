@@ -11,6 +11,12 @@ export const BIN =
   process.env.SPEED_BIN ??
   resolve(import.meta.dir, "../../../target/debug/speed");
 export const BASE = "https://cards.example.test";
+/**
+ * The setup hook's timeout: starting Speed builds the emoji database first
+ * (the debug binary, a few seconds, longer when other packages' tests run
+ * alongside), well past bun test's 5 s default.
+ */
+export const SETUP_TIMEOUT_MS = 60_000;
 const TARBALL = resolve(
   import.meta.dir,
   "../../../assets/emoji/noto-emoji-svg.tar.zst",

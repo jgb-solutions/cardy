@@ -14,7 +14,7 @@ import {
   Locale,
 } from "../src/index.js";
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { BASE, type Speed, startSpeed } from "./server.js";
+import { BASE, SETUP_TIMEOUT_MS, type Speed, startSpeed } from "./server.js";
 
 const TOKEN = "TestDemoApp000012345";
 const OTHER_TOKEN = "TestOtherApp01234567"; // gitleaks:allow (test fixture)
@@ -28,7 +28,7 @@ let storageDir = "";
 beforeAll(async () => {
   speed = await startSpeed({ demo: TOKEN, otherapp: OTHER_TOKEN });
   ({ baseUrl, adminUrl, storageDir } = speed);
-});
+}, SETUP_TIMEOUT_MS);
 
 afterAll(() => speed?.stop());
 

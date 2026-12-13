@@ -33,6 +33,10 @@ Built with Tokio, tonic and tonic-web, Axum, [takumi](https://github.com/kane506
 
 Stream frames fetch nothing: your backend asks for work (`NextClips`, under a global daily cap), downloads ~3 s of the stream itself and sends the bytes. Cardy decodes them with a minimal static ffmpeg (no network protocols, video decoders only) run as a fenced subprocess with memory, CPU and time limits, picks the first frame that isn't black or flat, and swaps the new loop and still in atomically. Pages load them from Cardy's one public, read-only route (`GET /frames/<app>/<channel>/loop.webp` and `still.webp`) behind your CDN.
 
+## Or draw in your own server
+
+No service to run: [`@jgb-solutions/cardy`](packages/cardy/README.md) draws the same cards, with the same keys, in TypeScript on takumi's prebuilt native and WebAssembly renderers, for Bun, Node, Cloudflare Workers and other edge runtimes. Its tests match this repo's golden images pixel for pixel.
+
 ## Quick start
 
 Needs Rust 1.100+, `protoc`, and Bun for the end-to-end tests.
@@ -136,6 +140,7 @@ Reproduce the load table with `cargo build --release` and `SPEED_BIN=target/rele
 | `assets/` | Bundled fonts (OFL) and Noto emoji SVGs (Apache 2.0) |
 | `tests/golden/` | Golden PNGs, every template × en/fr/es/ht |
 | `packages/harness` | A Connect-ES client, the end-to-end tests and the load test |
+| `packages/cardy` | `@jgb-solutions/cardy`: the share cards in TypeScript on takumi's prebuilt renderers, for apps that draw in-process |
 
 ## Development
 

@@ -1,0 +1,5 @@
+dist/
+test/out/
+# copied from the repo assets/ by scripts/assets.ts
+fonts/
+assets/
