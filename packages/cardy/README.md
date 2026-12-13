@@ -136,6 +136,30 @@ const myTheme: Theme = {
 
 Text is trimmed and NFC-normalised. Control characters, bidi overrides and other hidden or invisible characters are refused. `key()` checks only the shape of an emoji; `render()` also checks that the emoji has art, so render before you store.
 
+## Compiled Bun binaries
+
+In a `bun build --compile` binary the package's files aren't on disk: the fonts and emoji are looked up next to `import.meta.url`, which points into the binary, and takumi's native renderer (a `.node` file) can't be found either. Ship four files beside the binary and point Cardy at them:
+
+```bash
+bun build --compile src/server.ts --outfile dist/server
+mkdir -p dist/cardy-assets
+cp node_modules/@jgb-solutions/cardy/fonts/*.ttf \
+   node_modules/@jgb-solutions/cardy/assets/noto-emoji-svg.tar.zst \
+   node_modules/@takumi-rs/core-linux-x64-gnu/core.linux-x64-gnu.node \
+   dist/cardy-assets/
+```
+
+Pick the `@takumi-rs/core-*` package of the machine the binary runs on (`linux-x64-gnu`, `linux-arm64-gnu`, `linux-x64-musl`, `darwin-arm64`, …). With `--target` cross-compiles, install it with `bun add -d @takumi-rs/core-linux-x64-gnu` first.
+
+```ts
+import { dirname, join } from 'node:path'
+import { createCardy } from '@jgb-solutions/cardy'
+
+const cardy = await createCardy({ assetsDir: join(dirname(process.execPath), 'cardy-assets') })
+```
+
+Then set `TAKUMI_CORE_TARGET` to the `.node` file's absolute path in the process's environment (Docker `ENV`, the systemd unit, or the shell), for example `TAKUMI_CORE_TARGET=/app/cardy-assets/core.linux-x64-gnu.node`. It must be set before the binary starts: the bundled renderer loads before your own code runs, so setting `process.env` in the app is too late. This recipe is tested for cards. Stream frames in a compiled binary are not tested yet: they also load sharp, which has native files of its own.
+
 ## Stream frames
 
 A silent loop (animated WebP, 10 frames a second, up to 3 s) and a still (WebP of its first frame) from a live stream's last segments, for a channel's preview. MPEG-TS segments, or fMP4 with its init section; H.264 or HEVC. Black and flat frames at the start are skipped, and the result is fitted in 640×360. The Rust service does the same; this is its TypeScript port.
