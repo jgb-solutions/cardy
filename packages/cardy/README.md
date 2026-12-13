@@ -6,6 +6,7 @@ Share cards (`og:image`, `twitter:image`) drawn in your own server, with no serv
 - **Four languages.** English, French, Spanish and Haitian Creole, with each language's line breaking and the Noto emoji set.
 - **Stable keys.** `key` gives `<app>/socialcards/<format>/<locale>/<hash>.png`, the same for the same card, so you can store a card once and serve it from your bucket or CDN for good. The keys are the Rust service's, byte for byte.
 - **Checked input.** Text is trimmed, normalized and bounded; control and direction-override characters, unknown emoji and URLs with a scheme are refused with a `CardValidationError` that names the field and the rule, never the value.
+- **Stream frames.** `@jgb-solutions/cardy/frames` turns about 3 s of a live stream's segments into a silent loop (animated WebP) and a still, with the system's ffmpeg: the Rust service's stream-frame endpoint, in TypeScript.
 - **Fast.** About 2 ms per card with the native renderer and 8 ms with WebAssembly, on an Apple M4 (`bun run bench`).
 
 ## Install
@@ -117,8 +118,15 @@ const myTheme: Theme = {
   domain: 'example.com', // footer of a card without an address
   logo: { image: logoSvgBytes, width: 44, height: 44, text: 'My App' },
   colors: { background: '#FCC21B', ink: '#422B0D', tile: '#FFFFFF' },
+  // Optional: your brand fonts (TTF or OTF bytes). Leave out for Bagel Fat One and Noto Sans.
+  fonts: {
+    heading: { family: 'My Brand Display', data: headingFontBytes }, // titles and the logo name
+    body: { family: 'My Brand Text', data: bodyFontBytes }, // label, subtitle, footer (400 and 700)
+  },
 }
 ```
+
+A variable body font draws both weights; a single-weight file is made bold by the renderer. Characters a brand font lacks fall back to the bundled fonts. Changing fonts changes pixels, so bump `versions` with it. Check the font's licence allows embedding in images.
 
 ## Card input
 
@@ -134,6 +142,59 @@ const myTheme: Theme = {
 | `address` | a host name and path, no scheme or spaces, up to 80; shown in the footer instead of the theme's domain |
 
 Text is trimmed and NFC-normalised. Control characters, bidi overrides and other hidden or invisible characters are refused. `key()` checks only the shape of an emoji; `render()` also checks that the emoji has art, so render before you store.
+
+## Compiled Bun binaries
+
+In a `bun build --compile` binary the package's files aren't on disk: the fonts and emoji are looked up next to `import.meta.url`, which points into the binary, and takumi's native renderer (a `.node` file) can't be found either. Ship four files beside the binary and point Cardy at them:
+
+```bash
+bun build --compile src/server.ts --outfile dist/server
+mkdir -p dist/cardy-assets
+cp node_modules/@jgb-solutions/cardy/fonts/*.ttf \
+   node_modules/@jgb-solutions/cardy/assets/noto-emoji-svg.tar.zst \
+   node_modules/@takumi-rs/core-linux-x64-gnu/core.linux-x64-gnu.node \
+   dist/cardy-assets/
+```
+
+Pick the `@takumi-rs/core-*` package of the machine the binary runs on (`linux-x64-gnu`, `linux-arm64-gnu`, `linux-x64-musl`, `darwin-arm64`, …). With `--target` cross-compiles, install it with `bun add -d @takumi-rs/core-linux-x64-gnu` first.
+
+```ts
+import { dirname, join } from 'node:path'
+import { createCardy } from '@jgb-solutions/cardy'
+
+const cardy = await createCardy({ assetsDir: join(dirname(process.execPath), 'cardy-assets') })
+```
+
+Then set `TAKUMI_CORE_TARGET` to the `.node` file's absolute path in the process's environment (Docker `ENV`, the systemd unit, or the shell), for example `TAKUMI_CORE_TARGET=/app/cardy-assets/core.linux-x64-gnu.node`. It must be set before the binary starts: the bundled renderer loads before your own code runs, so setting `process.env` in the app is too late. This recipe is tested for cards. Stream frames in a compiled binary are not tested yet: they also load sharp, which has native files of its own.
+
+## Stream frames
+
+A silent loop (animated WebP, 10 frames a second, up to 3 s) and a still (WebP of its first frame) from a live stream's last segments, for a channel's preview. MPEG-TS segments, or fMP4 with its init section; H.264 or HEVC. Black and flat frames at the start are skipped, and the result is fitted in 640×360. The Rust service does the same; this is its TypeScript port.
+
+In beta: `bun add @jgb-solutions/cardy@next` until it reaches `latest`. It needs **ffmpeg** on the machine (or its path), and **sharp** for the animated WebP: `Bun.Image` writes the still, but it has no animated encode yet. sharp is an optional peer, so card-only users don't install it.
+
+```bash
+bun add @jgb-solutions/cardy sharp
+```
+
+```ts
+import { BusyError, createStreamFrames, InvalidSegments } from '@jgb-solutions/cardy/frames'
+
+const frames = createStreamFrames() // ffmpeg from PATH, 10 s timeout, 2 at a time, 8 waiting
+
+// The last two or three segments of the stream's playlist, as bytes.
+const clip = await frames.extract({ segments: [seg1, seg2] }) // fMP4: { segments, init }
+if (clip) {
+  await bucket.put(`live/${channel}/loop.webp`, clip.loop)
+  await bucket.put(`live/${channel}/still.webp`, clip.still)
+}
+```
+
+`createStreamFrames` finds ffmpeg on your PATH once, and throws `GrabError` (`spawn`) if it isn't there; pass `{ ffmpeg: '/path/to/ffmpeg' }` otherwise. `extract` returns `null` when no frame is usable (a black slate, a single colour, or nothing ffmpeg could decode). It throws `InvalidSegments` for input refused before decoding (up to 4 segments, 8 MiB in all, a 256 KiB init section, TS or fMP4 only), `BusyError` when every slot and the queue are full, `GrabError` (`timeout`, `spawn`) and `EncodeError`. Messages name the rule, never the bytes. About 75–100 ms per clip on an Apple M4 (`bun run bench:frames`).
+
+**Where it runs:** Bun 1.2+ and Node 22.15+ on Linux and macOS. Not on Workers, Vercel Edge or in browsers: they can't start a process.
+
+**Isolation.** ffmpeg reads only from its stdin (`-protocol_whitelist pipe`), writes only to its stdout, runs with an empty environment, one filter thread and a pixel cap, and is killed on timeout or when its output passes the cap. On Linux, it starts through util-linux's `prlimit` when installed (address space, CPU time, no core dumps, no file writes) with a raised OOM score, and warns once if `prlimit` is missing. macOS has no such limits: only the timeout and the output cap. A child still running when your process exits is not killed for you (the Rust service kills it); on Linux its CPU limit ends it. The Rust service also applies a seccomp filter; this package can't, so treat segments as untrusted and run it in a container or a separate process with few rights if they come from strangers. Give it segments from streams you chose (your own channel list), not URLs from visitors.
 
 ## Safety
 
