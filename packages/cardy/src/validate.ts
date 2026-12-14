@@ -9,7 +9,7 @@
 export const LOCALES = ['en', 'fr', 'es', 'ht'] as const
 export type Locale = (typeof LOCALES)[number]
 
-export const FORMATS = ['link', 'square', 'portrait', 'story'] as const
+export const FORMATS = ['link', 'square', 'portrait', 'story', 'tall'] as const
 export type Format = (typeof FORMATS)[number]
 
 /** Pixel size of each format. Every card is a PNG. */
@@ -18,6 +18,7 @@ export const FORMAT_SIZES: Readonly<Record<Format, readonly [number, number]>> =
   square: [1080, 1080],
   portrait: [1000, 1500],
   story: [1080, 1920],
+  tall: [1080, 1350],
 }
 
 export const TITLE_MAX = 80
@@ -25,6 +26,11 @@ export const SUBTITLE_MAX = 160
 export const LABEL_MAX = 40
 export const ADDRESS_MAX = 80
 export const PAGE_EMOJI_MAX = 4
+export const HIGHLIGHT_MAX = 24
+export const ROW_TITLE_MAX = 80
+export const ROW_SUBTITLE_MAX = 40
+export const UPDATED_MAX = 48
+export const RANKING_ROWS_MAX = 3
 export const MAX_EMOJI_CODE_POINTS = 16
 
 /** What a caller asks for. Optional text may be left out or empty. */
@@ -33,7 +39,7 @@ export type CardInput = {
   locale?: Locale | undefined
   /** Defaults to `link`. */
   format?: Format | undefined
-  template: EmojiInput | PageInput
+  template: EmojiInput | PageInput | RankingInput
 }
 
 export type EmojiInput = {
@@ -53,7 +59,27 @@ export type PageInput = {
   subtitle?: string | undefined
   /** Up to four emoji, drawn beside the text. */
   emoji?: readonly string[] | undefined
+  /** Chip above the title (`TRENDING`, `LIVE TV`), drawn uppercase. */
+  label?: string | undefined
+  /** One emoji before the chip's text (a red dot, say). */
+  labelEmoji?: string | undefined
   address?: string | undefined
+}
+
+/** A top-3 list: tile, label, title (with an accent prefix), three rows, the update date. */
+export type RankingInput = {
+  kind: 'ranking'
+  /** The tile: a flag or an emoji. */
+  emoji: string
+  title: string
+  /** Start of the title drawn in the accent colour (`Top 10`). The title follows it after a space. */
+  highlight?: string | undefined
+  /** Small line above the title. */
+  label?: string | undefined
+  /** One to three rows, first place first. */
+  rows: readonly { title: string; subtitle?: string | undefined }[]
+  /** Already localized (`Updated 13 December 2026`). */
+  updated?: string | undefined
 }
 
 export type EmojiTemplate = {
@@ -70,14 +96,26 @@ export type PageTemplate = {
   title: string
   subtitle: string
   emoji: string[]
+  label: string
+  labelEmoji: string
   address: string
+}
+
+export type RankingTemplate = {
+  kind: 'ranking'
+  emoji: string
+  title: string
+  highlight: string
+  label: string
+  rows: { title: string; subtitle: string }[]
+  updated: string
 }
 
 /** A card that passed validation: trimmed NFC text, explicit locale and format. */
 export type Card = {
   locale: Locale
   format: Format
-  template: EmojiTemplate | PageTemplate
+  template: EmojiTemplate | PageTemplate | RankingTemplate
 }
 
 export class CardValidationError extends Error {
@@ -238,7 +276,7 @@ export function validateCard(input: CardInput, options: ValidateOptions = {}): C
   if (typeof input !== 'object' || input === null) throw new CardValidationError('card', 'required')
   const locale = oneOf('locale', input.locale, LOCALES, 'en')
   const format = oneOf('format', input.format, FORMATS, 'link')
-  const t = input.template as EmojiInput | PageInput | undefined
+  const t = input.template as EmojiInput | PageInput | RankingInput | undefined
   if (typeof t !== 'object' || t === null) throw new CardValidationError('template', 'required')
   if (t.kind === 'emoji') {
     return {
@@ -266,7 +304,35 @@ export function validateCard(input: CardInput, options: ValidateOptions = {}): C
         title: text('page.title', t.title, 1, TITLE_MAX),
         subtitle: text('page.subtitle', t.subtitle, 0, SUBTITLE_MAX),
         emoji: list.map((e: unknown) => emoji('page.emoji', e, options)),
+        label: text('page.label', t.label, 0, LABEL_MAX),
+        labelEmoji:
+          t.labelEmoji === undefined || t.labelEmoji === '' ? '' : emoji('page.labelEmoji', t.labelEmoji, options),
         address: address('page.address', t.address),
+      },
+    }
+  }
+  if (t.kind === 'ranking') {
+    const rows: unknown = t.rows
+    if (!Array.isArray(rows) || rows.length === 0) throw new CardValidationError('ranking.rows', 'required')
+    if (rows.length > RANKING_ROWS_MAX) throw new CardValidationError('ranking.rows', 'too many')
+    return {
+      locale,
+      format,
+      template: {
+        kind: 'ranking',
+        emoji: emoji('ranking.emoji', t.emoji, options),
+        title: text('ranking.title', t.title, 1, TITLE_MAX),
+        highlight: text('ranking.highlight', t.highlight, 0, HIGHLIGHT_MAX),
+        label: text('ranking.label', t.label, 0, LABEL_MAX),
+        rows: rows.map((r: unknown) => {
+          if (typeof r !== 'object' || r === null) throw new CardValidationError('ranking.rows', 'must be rows')
+          const row = r as { title?: unknown; subtitle?: unknown }
+          return {
+            title: text('ranking.rows.title', row.title, 1, ROW_TITLE_MAX),
+            subtitle: text('ranking.rows.subtitle', row.subtitle, 0, ROW_SUBTITLE_MAX),
+          }
+        }),
+        updated: text('ranking.updated', t.updated, 0, UPDATED_MAX),
       },
     }
   }

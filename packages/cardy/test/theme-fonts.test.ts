@@ -1,7 +1,7 @@
 /** Theme fonts: an app's own heading and body fonts, defaults unchanged. */
 import { beforeAll, expect, test } from 'bun:test'
 import { bundledFonts, createCardy, demoTheme, type Theme } from '../src/native.ts'
-import { CASES, diffRatio, GOLDEN, MAX_DIFF_RATIO } from './cases.ts'
+import { CASES, diffRatio, goldenFile, MAX_DIFF_RATIO } from './cases.ts'
 
 let fonts: Awaited<ReturnType<typeof bundledFonts>>
 beforeAll(async () => {
@@ -9,7 +9,7 @@ beforeAll(async () => {
 })
 
 const [name, input] = CASES[0]!
-const golden = () => Bun.file(new URL(`${name}.png`, GOLDEN)).bytes()
+const golden = () => Bun.file(goldenFile(name)).bytes()
 
 test('a theme without fonts draws the golden image', async () => {
   const cardy = await createCardy({ theme: { ...demoTheme, fonts: {} } })

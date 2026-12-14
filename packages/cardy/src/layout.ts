@@ -1,7 +1,7 @@
 /**
- * The 1200×630 link card, as a takumi node tree: logo, eyebrow, title, subtitle
- * and footer on the left, the emoji tile or grid on the right. A port of Cardy's
- * Rust template, kept pixel for pixel.
+ * The emoji card (1200×630), as a takumi node tree: logo, eyebrow, title,
+ * subtitle and footer on the left, the emoji tile on the right. A port of
+ * Cardy's Rust template, kept pixel for pixel. Page and ranking cards: `stage.ts`.
  */
 import type { Face } from './fit.ts'
 import { splitAtLastSlash, splitAtSeparator } from './fit.ts'
@@ -23,7 +23,6 @@ const ADDRESS_MIN_PX = 18
 const ADDRESS_FLOOR_PX = 12
 const INNER_WIDTH = 1056
 const TILE_SPACE = 456
-const GRID_SPACE = 396
 const TITLE_STEPS: readonly (readonly [number, number, number])[] = [
   [76, 1.08, 2],
   [68, 1.08, 2],
@@ -46,25 +45,6 @@ const EYEBROW: Style = { fontSize: 24, fontWeight: 700, letterSpacing: 2, opacit
 const SUBTITLE: Style = { fontSize: 30, fontWeight: 700, lineHeight: 1.35, marginTop: 22, lineClamp: 3 }
 const DOMAIN: Style = { fontSize: 26, fontWeight: 700 }
 const BIG_EMOJI: Style = { width: 260, height: 260 }
-const GRID_CELL: Style = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: 156,
-  height: 156,
-}
-const GRID_EMOJI: Style = { width: 132, height: 132 }
-const GRID: Style = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  justifyContent: 'center',
-  alignContent: 'center',
-  gap: 28,
-  width: 340,
-  marginLeft: 56,
-  flexShrink: 0,
-}
-
 const text = (value: string, style: Style): Node => ({ type: 'text', text: value, style })
 const box = (children: Node[], style: Style): Node => ({ type: 'container', style, children })
 const image = (src: Uint8Array, style: Style): Node => ({ type: 'image', src, style })
@@ -172,27 +152,4 @@ export function emojiCard(
     left(theme, faces, card.label, card.title, card.subtitle, card.address, INNER_WIDTH - TILE_SPACE),
     tile(theme, card.art),
   ])
-}
-
-export function pageCard(
-  theme: Theme,
-  faces: Faces,
-  card: { art: Uint8Array[]; title: string; subtitle: string; address: string },
-): Node {
-  let beside: Node | undefined
-  let width = INNER_WIDTH
-  const [first] = card.art
-  if (card.art.length === 1 && first) {
-    beside = tile(theme, first)
-    width = INNER_WIDTH - TILE_SPACE
-  } else if (card.art.length > 1) {
-    beside = box(
-      card.art.map((a) => box([image(a, GRID_EMOJI)], GRID_CELL)),
-      GRID,
-    )
-    width = INNER_WIDTH - GRID_SPACE
-  }
-  const children = [left(theme, faces, '', card.title, card.subtitle, card.address, width)]
-  if (beside) children.push(beside)
-  return root(theme, faces, children)
 }

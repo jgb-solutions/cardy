@@ -2,7 +2,7 @@
 
 Share cards (`og:image`, `twitter:image`) drawn in your own server, with no service to run. The same templates, fonts and keys as the [Cardy](https://github.com/jgb-solutions/cardy) Rust service, in TypeScript on [takumi](https://takumi.kane.tw)'s prebuilt renderers. Nothing is compiled when you install it.
 
-- **Two templates.** An emoji card (one big emoji, a title, a subtitle, a label) and a page card (a title, a subtitle, up to four emoji), at 1200×630.
+- **Three templates.** An emoji card (one big emoji, a title, a subtitle, a label) and a page card (a chip, a title, a subtitle, one to four emoji on glowing tiles), at 1200×630; and a ranking card (a top 3 with medals), at 1200×630 or 1080×1350. Samples: [`samples/`](https://github.com/jgb-solutions/cardy/tree/main/packages/cardy/samples).
 - **Four languages.** English, French, Spanish and Haitian Creole, with each language's line breaking and the Noto emoji set.
 - **Drawn on request.** A route renders the card when it's asked for and sends the PNG with a long `cache-control`, so your CDN keeps it. No bucket, no storage step.
 - **Checked input.** Text is trimmed, normalized and bounded; control and direction-override characters, unknown emoji and URLs with a scheme are refused with a `CardValidationError` that names the field and the rule, never the value.
@@ -127,17 +127,32 @@ import { demoTheme, type Theme } from '@jgb-solutions/cardy'
 const myTheme: Theme = {
   ...demoTheme,
   app: 'my-app', // key namespace
-  versions: { emoji: '2027-01-01.1', page: '2027-01-01.1' }, // bump to give a template new keys
-  domain: 'example.com', // footer of a card without an address
-  logo: { image: logoSvgBytes, width: 44, height: 44, text: 'My App' },
-  colors: { background: '#FCC21B', ink: '#422B0D', tile: '#FFFFFF' },
-  // Optional: your brand fonts (TTF or OTF bytes). Leave out for Bagel Fat One and Noto Sans.
+  versions: { emoji: '2027-01-01.1', page: '2027-01-01.1', ranking: '2027-01-01.1' }, // bump to give a template new keys
+  domain: 'example.com', // page and ranking footers
+  logo: { image: logoSvgBytes, width: 177, height: 64 }, // your lockup SVG; drawn 48 px tall on page cards
+  colors: {
+    background: '#0B0B10',
+    ink: '#F1F1F6', // titles
+    muted: '#B3B4C0', // subtitles (default: ink)
+    accent: '#F59E0B', // chip, footer, ranking label and highlight (default: ink)
+    accentFill: '#F59E0B', // glow, borders, shadows, when they need another shade than the text (default: accent)
+    accentInk: '#14110A', // text on an accent fill (default: background)
+    tile: '#222331', // art tile, top of its gradient
+    tileTo: '#15161F', // art tile, bottom (default: tile)
+    panel: '#151024', // ranking panel (default: a lighter background)
+    row: '#211936', // ranking rows (default: a lighter panel)
+  },
+  backdrop: undefined, // optional 1200×630 SVG or PNG behind page cards, instead of the accent glow
+  footer: 'domain', // page cards: 'domain' (default) or 'path' (the card's address, shrunk to fit)
+  // Optional: your brand fonts (TTF, OTF, WOFF or WOFF2 bytes). Leave out for Bagel Fat One and Noto Sans.
   fonts: {
-    heading: { family: 'My Brand Display', data: headingFontBytes }, // titles and the logo name
-    body: { family: 'My Brand Text', data: bodyFontBytes }, // label, subtitle, footer (400 and 700)
+    heading: { family: 'My Brand Display', data: headingFontBytes, weight: 700 }, // titles; weight for page and ranking cards
+    body: { family: 'My Brand Text', data: bodyFontBytes }, // label, subtitle, footer (400, 600 and 700)
   },
 }
 ```
+
+Colours are `#rrggbb`. The page and ranking designs follow the spec's checks: titles and subtitles at 7:1 contrast or more on the background, chips, footers and row subtitles at 4.5:1. [`samples/CHECKS.md`](https://github.com/jgb-solutions/cardy/blob/main/packages/cardy/samples/CHECKS.md) shows how the sample themes measure; `bun scripts/samples.ts --fonts <dir>` redraws them.
 
 A variable body font draws both weights; a single-weight file is made bold by the renderer. Characters a brand font lacks fall back to the bundled fonts. Changing fonts changes pixels, so bump `versions` with it. Check the font's licence allows embedding in images.
 
@@ -146,13 +161,21 @@ A variable body font draws both weights; a single-weight file is made bold by th
 | Field | Rule |
 |---|---|
 | `locale` | `en` (default), `fr`, `es`, `ht` |
-| `format` | `link` (default, 1200×630). `square`, `portrait` and `story` validate and key, but `render` refuses them until they are drawn (`supports(format)`). |
+| `format` | `link` (default, 1200×630); `tall` (1080×1350) for rankings. `square`, `portrait` and `story` validate and key, but `render` refuses them until they are drawn (`supports(format, kind)`). |
 | `emoji.emoji` | one emoji, up to 16 code points |
 | `title` | 1 to 80 characters |
 | `subtitle` | up to 160 |
 | `emoji.label` | up to 40 |
-| `page.emoji` | up to 4 |
-| `address` | a host name and path, no scheme or spaces, up to 80; shown in the footer instead of the theme's domain |
+| `page.emoji` | up to 4: one tile, two stacked (the first behind), or a 2×2 grid |
+| `page.label`, `page.labelEmoji` | the chip above the title, up to 40, drawn uppercase; one emoji before it |
+| `address` | a host name and path, no scheme or spaces, up to 80. Emoji cards show it in the footer; page cards when the theme's `footer` is `'path'` |
+| `ranking.emoji` | the tile's emoji or flag |
+| `ranking.highlight` | up to 24, the start of the title, drawn in the accent (`Top 10`) |
+| `ranking.label` | up to 40, above the title |
+| `ranking.rows` | 1 to 3 of `{ title (1–80), subtitle (up to 40) }`, first place first; medals 🥇🥈🥉 |
+| `ranking.updated` | up to 48, already in the card's language (`Updated 13 December 2026`) |
+
+Page titles shrink (80 to 48 px) rather than end in "…"; a subtitle too long for two lines loses its last clause. Only ranking row titles may end in "…", at a word.
 
 Text is trimmed and NFC-normalised. Control characters, bidi overrides and other hidden or invisible characters are refused. `key()` checks only the shape of an emoji; `render()` also checks that the emoji has art, so render before you store.
 

@@ -5,7 +5,8 @@
  */
 import { type EmojiArt, emojiCode } from './art.ts'
 import { Face, cmapCodePoints } from './fit.ts'
-import { type Faces, HEADING_FAMILY, type Node, SANS_FAMILY, emojiCard, pageCard } from './layout.ts'
+import { type Faces, HEADING_FAMILY, type Node, SANS_FAMILY, emojiCard } from './layout.ts'
+import { type StageFaces, pageCard, rankingCard } from './stage.ts'
 import { storageKey } from './keys.ts'
 import type { Theme } from './theme.ts'
 import { demoTheme } from './theme.ts'
@@ -51,12 +52,14 @@ export class Cardy {
   readonly theme: Theme
   private readonly renderer: TakumiRenderer
   private readonly faces: Faces
+  private readonly stage: StageFaces
   private readonly art: EmojiArt
 
   /** Use `createCardy` from the package entry instead. */
-  constructor(renderer: TakumiRenderer, faces: Faces, theme: Theme, art: EmojiArt) {
+  constructor(renderer: TakumiRenderer, faces: Faces, stage: StageFaces, theme: Theme, art: EmojiArt) {
     this.renderer = renderer
     this.faces = faces
+    this.stage = stage
     this.theme = theme
     this.art = art
   }
@@ -68,13 +71,15 @@ export class Cardy {
 
   /** The storage key of a validated card for this theme. Same card, same key. */
   key(card: Card): string {
-    const version = card.template.kind === 'emoji' ? this.theme.versions.emoji : this.theme.versions.page
+    const v = this.theme.versions
+    const kind = card.template.kind
+    const version = kind === 'emoji' ? v.emoji : kind === 'page' ? v.page : (v.ranking ?? v.page)
     return storageKey(this.theme.app, version, card)
   }
 
-  /** Whether a format can be drawn yet (only `link`, 1200×630, today). */
-  supports(format: Card['format']): boolean {
-    return format === 'link'
+  /** Whether a format can be drawn yet: `link` (1200×630) for every template, `tall` (1080×1350) for rankings. */
+  supports(format: Card['format'], kind: Card['template']['kind'] = 'page'): boolean {
+    return format === 'link' || (format === 'tall' && kind === 'ranking')
   }
 
   private async artFor(field: string, emoji: string): Promise<Uint8Array> {
@@ -86,26 +91,44 @@ export class Cardy {
   /** Validates `input` (or takes a validated card) and draws it as a PNG. */
   async render(input: CardInput | Card): Promise<RenderedCard> {
     const card = validateCard(input as CardInput)
-    if (!this.supports(card.format)) throw new CardValidationError('format', 'not drawn yet')
-    const [width, height] = FORMAT_SIZES[card.format]
     const t = card.template
-    await Promise.all([
-      this.faces.heading.load(this.renderer, [t.title]),
-      this.faces.sansBold.load(this.renderer, [' ', t.address]),
-    ])
+    if (!this.supports(card.format, t.kind)) throw new CardValidationError('format', 'not drawn yet')
+    const [width, height] = FORMAT_SIZES[card.format]
     let node: Node
     if (t.kind === 'emoji') {
+      await Promise.all([
+        this.faces.heading.load(this.renderer, [t.title]),
+        this.faces.sansBold.load(this.renderer, [' ', t.address]),
+      ])
       const art = await this.artFor('emoji.emoji', t.emoji)
       node = emojiCard(this.theme, this.faces, { ...t, art })
+    } else if (t.kind === 'page') {
+      await Promise.all([
+        this.stage.display.load(this.renderer, [t.title]),
+        this.stage.body.load(this.renderer, [' ', t.subtitle]),
+        this.stage.bodyBold.load(this.renderer, [' ', t.address]),
+      ])
+      const [art, labelIcon] = await Promise.all([
+        Promise.all(t.emoji.map((e) => this.artFor('page.emoji', e))),
+        t.labelEmoji === '' ? undefined : this.artFor('page.labelEmoji', t.labelEmoji),
+      ])
+      node = pageCard(this.theme, this.stage, { ...t, art, labelIcon })
     } else {
-      const art = await Promise.all(t.emoji.map((e) => this.artFor('page.emoji', e)))
-      node = pageCard(this.theme, this.faces, { ...t, art })
+      await this.stage.display.load(this.renderer, [' …', `${t.highlight} ${t.title}`, ...t.rows.map((r) => r.title)])
+      const [tile, ...medals] = await Promise.all([
+        this.artFor('ranking.emoji', t.emoji),
+        ...MEDALS.slice(0, t.rows.length).map((m) => this.artFor('ranking.medal', m)),
+      ])
+      const rows = t.rows.map((r, i) => ({ ...r, medal: medals[i] as Uint8Array }))
+      node = rankingCard(this.theme, this.stage, { ...t, tile: tile as Uint8Array, rows, tall: card.format === 'tall' })
     }
     if (node.type === 'container') node.lang = card.locale
     const png = await this.renderer.render(node as never, { width, height, format: 'png', lang: card.locale })
     return { png, width, height, contentType: 'image/png', key: this.key(card) }
   }
 }
+
+const MEDALS = ['🥇', '🥈', '🥉'] as const
 
 /** Builds Cardy on a takumi renderer with the design's fonts registered on it. */
 export async function createCardyWith(
@@ -133,5 +156,16 @@ export async function createCardyWith(
       ? new Face(own.body.family, 700, cmapCodePoints(own.body.data))
       : new Face(SANS_FAMILY, 700, cmapCodePoints(fonts.notoSans)),
   }
-  return new Cardy(renderer, faces, theme, options.art)
+  const headingWeight = own.heading?.weight ?? (own.heading ? 700 : 400)
+  if (!Number.isInteger(headingWeight) || headingWeight < 100 || headingWeight > 900) {
+    throw new TypeError('theme heading weight: 100 to 900')
+  }
+  const bodyFamily = own.body?.family ?? SANS_FAMILY
+  const bodyHas = cmapCodePoints(own.body?.data ?? fonts.notoSans)
+  const stage: StageFaces = {
+    display: new Face(own.heading?.family ?? HEADING_FAMILY, headingWeight, cmapCodePoints(own.heading?.data ?? fonts.bagelFatOne)),
+    body: new Face(bodyFamily, 400, bodyHas),
+    bodyBold: new Face(bodyFamily, 700, bodyHas),
+  }
+  return new Cardy(renderer, faces, stage, theme, options.art)
 }

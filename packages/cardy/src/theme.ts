@@ -5,18 +5,20 @@
  * pixels, so stored cards get new keys.
  */
 
-/** A brand font: one font file (TTF or OTF; a variable font covers every weight). */
+/** A brand font: one font file (TTF, OTF, WOFF or WOFF2; a variable font covers every weight). */
 export type ThemeFont = {
   /** Family name the card uses for it, 1 to 63 characters. */
   family: string
   data: Uint8Array
+  /** Weight of page and ranking titles in this font (heading only). Default 700. */
+  weight?: number | undefined
 }
 
 export type Theme = {
   /** Key namespace: `[a-z0-9-]`, 1 to 63 long. */
   app: string
   /** Design version of each template, part of every key. */
-  versions: { emoji: string; page: string }
+  versions: { emoji: string; page: string; ranking?: string | undefined }
   /** Footer text of a card without an address. */
   domain: string
   logo: {
@@ -29,9 +31,38 @@ export type Theme = {
   }
   colors: {
     background: string
+    /** Titles and row titles. */
     ink: string
+    /** Emoji template tile; the top of page and ranking art tiles. */
     tile: string
+    /** Subtitles, row subtitles, ranking footer. Default `ink`. */
+    muted?: string | undefined
+    /** Accent text: chip, footer address, ranking label and highlight. Default `ink`. Use `#rrggbb`. */
+    accent?: string | undefined
+    /** Text on an accent fill. Default `background`. */
+    accentInk?: string | undefined
+    /**
+     * Accent for fills, borders, the glow and shadows, when it differs from the
+     * text accent (a red too dark for small text, say). Default `accent`.
+     */
+    accentFill?: string | undefined
+    /** Bottom of page art tiles' gradient. Default `tile`. */
+    tileTo?: string | undefined
+    /** Ranking panel. Default a lighter `background`. */
+    panel?: string | undefined
+    /** Ranking rows. Default a lighter `panel`. */
+    row?: string | undefined
   }
+  /**
+   * Page cards: a 1200×630 SVG or PNG drawn behind everything, instead of the
+   * accent glow.
+   */
+  backdrop?: Uint8Array | undefined
+  /**
+   * Page card footer: `domain` (default) shows `domain` only; `path` shows the
+   * card's address when it has one.
+   */
+  footer?: 'domain' | 'path' | undefined
   /**
    * The app's own fonts. `heading`: titles and the logo name (default Bagel Fat
    * One). `body`: the label, subtitle and footer, drawn at 400 and 700 (default
@@ -47,7 +78,7 @@ const DEMO_LOGO =
 /** The neutral theme Cardy's golden images are drawn with. */
 export const demoTheme: Theme = {
   app: 'demo',
-  versions: { emoji: '2026-12-07.1', page: '2026-12-07.1' },
+  versions: { emoji: '2026-12-07.1', page: '2026-12-13.1', ranking: '2026-12-13.1' },
   domain: 'your-app.example.com',
   logo: { image: new TextEncoder().encode(DEMO_LOGO), width: 44, height: 44, text: 'your-app' },
   colors: { background: '#FCC21B', ink: '#422B0D', tile: '#FFFFFF' },

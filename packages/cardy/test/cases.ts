@@ -1,10 +1,19 @@
-/** The golden cases (tests/golden.rs) and the pixel comparison, shared by tests and the bench. */
+/**
+ * The golden cases and the pixel comparison, shared by tests and the bench. Emoji cards compare with the
+ * PNGs Cardy's Rust service draws (tests/golden.rs); page and ranking cards (0.3 designs, TS only) with
+ * test/golden/, written by `UPDATE_GOLDEN=1 bun test test/golden.test.ts`.
+ */
 import { decode } from 'fast-png'
 import type { CardInput } from '../src/shared.ts'
 
 export const CHANNEL_TOLERANCE = 24
 export const MAX_DIFF_RATIO = 0.002
 export const GOLDEN = new URL('../../../tests/golden/', import.meta.url)
+export const TS_GOLDEN = new URL('golden/', import.meta.url)
+
+/** Whether a case's golden is drawn by this package (page, ranking) rather than the Rust service (emoji). */
+export const isTsGolden = (name: string) => !name.startsWith('emoji-')
+export const goldenFile = (name: string) => new URL(`${name}.png`, isTsGolden(name) ? TS_GOLDEN : GOLDEN)
 const LONG_ADDRESS = 'www.your-app.example.com/ht/emoji/smiling-face-with-open-hands-and-tears-of-joy1'
 const FLAGS = ['🇭🇹', '🇫🇷', '🇪🇸', '🇺🇸']
 
@@ -14,10 +23,27 @@ const emoji = (locale: Locale, title: string, subtitle: string, label: string, e
   format: 'link',
   template: { kind: 'emoji', emoji: e, title, subtitle, label, address },
 })
-const page = (locale: Locale, title: string, subtitle: string, address = ''): CardInput => ({
+const page = (locale: Locale, title: string, subtitle: string, address = '', emoji: string[] = FLAGS, label = '', labelEmoji = ''): CardInput => ({
   locale,
   format: 'link',
-  template: { kind: 'page', title, subtitle, emoji: FLAGS, address },
+  template: { kind: 'page', title, subtitle, emoji, address, label, labelEmoji },
+})
+const ranking = (format: 'link' | 'tall', locale: Locale = 'en'): CardInput => ({
+  locale,
+  format,
+  template: {
+    kind: 'ranking',
+    emoji: '🏝️',
+    label: 'Geography',
+    highlight: 'Top 10',
+    title: 'countries with the most islands in the world',
+    rows: [
+      { title: 'Sweden', subtitle: '267,570 islands' },
+      { title: 'Norway, the land of fjords, mountains and many thousands of small islands', subtitle: '239,057 islands' },
+      { title: 'Finland' },
+    ],
+    updated: 'Updated 13 December 2026',
+  },
 })
 
 const HT = ['ht', 'Figi k ap kriye ak lajwa', 'Sa li vle di, kopye-kole, ak jan moun itilize l nan chat.', 'SOURI AK EMOSYON'] as const
@@ -66,6 +92,14 @@ export const CASES: [string, CardInput][] = [
     ),
   ],
   ['page-en-address-80', page('en', 'Flags', 'Every country and region flag emoji, ready to copy.', LONG_ADDRESS)],
+  [
+    'page-en-chip-one',
+    page('en', 'Trending movies and TV shows everyone is watching this week', 'What the world is streaming right now, updated every day from the charts and from what people share.', '', ['🔥'], 'Trending', '🔴'),
+  ],
+  ['page-fr-two', page('fr', 'Les radios en direct de Belgique', 'Musique, info et sport.', '', ['📻', '🇧🇪'], 'Radio')],
+  ['page-es-none', page('es', 'Banderas', 'Todos los emojis de banderas de países y regiones, listos para copiar.', '', [])],
+  ['ranking-en-wide', ranking('link')],
+  ['ranking-fr-tall', ranking('tall', 'fr')],
 ]
 
 /** Share of pixels where some channel differs by more than the tolerance. */

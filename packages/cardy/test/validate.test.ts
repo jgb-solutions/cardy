@@ -19,6 +19,7 @@ function fails(input: CardInput, field: string, rule: string) {
 
 const address = (a: string) => {
   const t = validateCard(emoji('😀', 'x', a)).template
+  if (t.kind !== 'emoji') throw new Error('expected an emoji card')
   return t.address
 }
 

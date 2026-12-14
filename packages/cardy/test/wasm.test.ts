@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { bundledArt, bundledFonts } from '../src/native.ts'
 import { type Cardy, createCardy } from '../src/wasm.ts'
-import { CASES, diffRatio, GOLDEN, MAX_DIFF_RATIO } from './cases.ts'
+import { CASES, diffRatio, goldenFile, MAX_DIFF_RATIO } from './cases.ts'
 
 
 describe('golden images (wasm)', () => {
@@ -13,7 +13,7 @@ describe('golden images (wasm)', () => {
   for (const [name, input] of CASES) {
     test(name, async () => {
       const { png } = await cardy.render(input)
-      const golden = await Bun.file(new URL(`${name}.png`, GOLDEN)).bytes()
+      const golden = await Bun.file(goldenFile(name)).bytes()
       expect(diffRatio(png, golden)).toBeLessThanOrEqual(MAX_DIFF_RATIO)
     })
   }
