@@ -1,8 +1,9 @@
 /**
  * The golden cases and the pixel comparison, shared by tests and the bench. Emoji cards compare with the
- * PNGs Cardy's Rust service draws (tests/golden.rs); page and ranking cards (0.3 designs, TS only) with
+ * PNGs Cardy's Rust service draws (tests/golden.rs); page, ranking and poster cards (TS only) with
  * test/golden/, written by `UPDATE_GOLDEN=1 bun test test/golden.test.ts`.
  */
+import { readFileSync } from 'node:fs'
 import { decode } from 'fast-png'
 import type { CardInput } from '../src/shared.ts'
 
@@ -44,6 +45,15 @@ const ranking = (format: 'link' | 'tall', locale: Locale = 'en'): CardInput => (
     ],
     updated: 'Updated 13 December 2026',
   },
+})
+
+/** Invented pictures (scripts/poster-fixtures.ts): a 2:3 JPEG poster and a WebP portrait. */
+export const POSTER = new Uint8Array(readFileSync(new URL('fixtures/poster.jpg', import.meta.url)))
+export const PHOTO = new Uint8Array(readFileSync(new URL('fixtures/photo.webp', import.meta.url)))
+const poster = (locale: Locale, picture: Uint8Array, label: string, title: string, details: string[], subtitle: string): CardInput => ({
+  locale,
+  format: 'link',
+  template: { kind: 'poster', poster: picture, label, title, details, subtitle },
 })
 
 const HT = ['ht', 'Figi k ap kriye ak lajwa', 'Sa li vle di, kopye-kole, ak jan moun itilize l nan chat.', 'SOURI AK EMOSYON'] as const
@@ -100,6 +110,13 @@ export const CASES: [string, CardInput][] = [
   ['page-es-none', page('es', 'Banderas', 'Todos los emojis de banderas de países y regiones, listos para copiar.', '', [])],
   ['ranking-en-wide', ranking('link')],
   ['ranking-fr-tall', ranking('tall', 'fr')],
+  ['poster-en', poster('en', POSTER, 'Movie', 'The Long Dusk', ['2026', '2h 14m', 'PG-13', 'Drama'], 'A lighthouse keeper and her estranged son share one last summer on a vanishing island.')],
+  [
+    'poster-fr-long',
+    poster('fr', POSTER, 'Série', 'Les Chroniques de la Longue Nuit : Saison 3, Épisode 7', ['2026', '52 min'], "Quand la lumière ne revient plus, le village doit choisir entre partir et attendre l'aube qui ne vient pas."),
+  ],
+  ['poster-es-photo', poster('es', PHOTO, 'Persona', 'Marisol Etxeberria', ['Actuación', 'Nacida en 1984'], 'Conocida por La larga noche, Mareas y El faro.')],
+  ['poster-ht-bare', poster('ht', POSTER, '', 'Lannuit la long', [], '')],
 ]
 
 /** Share of pixels where some channel differs by more than the tolerance. */
