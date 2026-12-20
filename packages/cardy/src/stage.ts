@@ -632,3 +632,141 @@ export function rankingCard(theme: Theme, faces: StageFaces, card: RankingCard):
   )
   return stageRoot(theme, p, faces, z.w, z.h, z.inset, [panel])
 }
+
+// -------------------------------------------------------------- poster card
+
+const POSTER_W = 334
+const POSTER_H = 502
+const POSTER_GUTTER = 60
+const POSTER_TEXT_W = CONTENT_W - POSTER_W - POSTER_GUTTER
+const POSTER_TITLE_STEPS: readonly (readonly [number, number, number])[] = [
+  [72, 1.05, 2],
+  [64, 1.06, 2],
+  [56, 1.08, 3],
+  [48, 1.1, 3],
+  [42, 1.12, 3],
+]
+const DETAILS_PX = 24
+const DETAIL_SEPARATOR = '  ·  '
+
+export type PosterCard = {
+  poster: Uint8Array
+  title: string
+  subtitle: string
+  label: string
+  details: string[]
+  address: string
+}
+
+/** As many details as fit on one line, first ones first. */
+export function fitDetails(face: Face, details: readonly string[], width: number): string {
+  for (let n = details.length; n > 0; n--) {
+    const line = details.slice(0, n).join(DETAIL_SEPARATOR)
+    if (face.fits(line, DETAILS_PX, width)) return line
+  }
+  return ''
+}
+
+/**
+ * A title or a person (1200×630): the picture blurred behind everything and faded into the
+ * background toward the text, the picture itself on the left at 2:3, and on the right the logo,
+ * chip, title, one line of details, the subtitle and the footer.
+ */
+export function posterCard(theme: Theme, faces: StageFaces, card: PosterCard): Node {
+  const p = palette(theme)
+  const width = POSTER_TEXT_W
+  const [px, lineHeight, lines] = titleStep(faces.display, card.title, width, POSTER_TITLE_STEPS)
+  const block: Node[] = []
+  if (card.label !== '') block.push(chip(p, faces, card.label, undefined))
+  block.push(
+    text(card.title, {
+      fontFamily: faces.display.family,
+      fontWeight: faces.display.weight,
+      fontSize: px,
+      lineHeight,
+      letterSpacing: '-0.02em',
+      lineClamp: lines,
+      color: p.ink,
+      textWrap: 'balance',
+    }),
+  )
+  const details = fitDetails(faces.bodyBold, card.details, width)
+  if (details !== '') {
+    block.push(
+      text(details, {
+        fontFamily: faces.bodyBold.family,
+        fontWeight: 700,
+        fontSize: DETAILS_PX,
+        lineHeight: 1.3,
+        color: p.accent,
+        whiteSpace: 'nowrap',
+        marginTop: 16,
+      }),
+    )
+  }
+  if (card.subtitle !== '') {
+    const sub = fitSubtitle(faces.body, card.subtitle, width)
+    if (sub.text !== '') {
+      block.push(
+        text(sub.text, {
+          fontFamily: faces.body.family,
+          fontWeight: 400,
+          fontSize: sub.px,
+          lineHeight: 1.4,
+          lineClamp: SUBTITLE_LINES,
+          color: p.muted,
+          marginTop: details === '' ? 20 : 14,
+          textWrap: 'pretty',
+        }),
+      )
+    }
+  }
+  const right = box(
+    [
+      logo(theme, faces, 44),
+      box([], { flexGrow: 1, minHeight: 28 }),
+      box(block, { display: 'flex', flexDirection: 'column' }),
+      box([pageFooter(theme, p, faces, card.address, width)], { display: 'flex', marginTop: 28 }),
+    ],
+    {
+      display: 'flex',
+      flexDirection: 'column',
+      width,
+      height: PAGE_H - 2 * MARGIN,
+      marginLeft: POSTER_GUTTER,
+      flexShrink: 0,
+      position: 'relative',
+    },
+  )
+  // The picture, blurred and dimmed, filling the card; a fade to the background keeps the text readable.
+  const blur = image(card.poster, {
+    position: 'absolute',
+    left: -60,
+    top: -60,
+    width: PAGE_W + 120,
+    height: PAGE_H + 120,
+    objectFit: 'cover',
+    filter: 'blur(40px)',
+    opacity: 0.5,
+  })
+  const fade = box([], {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: PAGE_W,
+    height: PAGE_H,
+    backgroundImage: `linear-gradient(90deg, ${alpha(p.background, 0.25)}, ${alpha(p.background, 0.9)} 45%, ${alpha(p.background, 0.97)})`,
+  })
+  // Positioned like the layers behind it, so it paints above them (CSS painting order).
+  const poster = image(card.poster, {
+    position: 'relative',
+    width: POSTER_W,
+    height: POSTER_H,
+    flexShrink: 0,
+    objectFit: 'cover',
+    borderRadius: 20,
+    border: `2px solid ${alpha(p.ink, 0.14)}`,
+    boxShadow: `0 24px 64px ${alpha('#000000', 0.55)}`,
+  })
+  return stageRoot(theme, p, faces, PAGE_W, PAGE_H, MARGIN, [blur, fade, poster, right])
+}

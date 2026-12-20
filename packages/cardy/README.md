@@ -2,7 +2,7 @@
 
 Share cards (`og:image`, `twitter:image`) drawn in your own server, with no service to run. The same templates, fonts and keys as the [Cardy](https://github.com/jgb-solutions/cardy) Rust service, in TypeScript on [takumi](https://takumi.kane.tw)'s prebuilt renderers. Nothing is compiled when you install it.
 
-- **Three templates.** An emoji card (one big emoji, a title, a subtitle, a label) and a page card (a chip, a title, a subtitle, one to four emoji on glowing tiles), at 1200×630; and a ranking card (a top 3 with medals), at 1200×630 or 1080×1350. Samples: [`samples/`](https://github.com/jgb-solutions/cardy/tree/main/packages/cardy/samples).
+- **Four templates.** An emoji card (one big emoji, a title, a subtitle, a label), a page card (a chip, a title, a subtitle, one to four emoji on glowing tiles) and a poster card (your poster or photo at 2:3 beside a chip, a title, a line of details and a subtitle, with the picture blurred behind), at 1200×630; and a ranking card (a top 3 with medals), at 1200×630 or 1080×1350. Samples: [`samples/`](https://github.com/jgb-solutions/cardy/tree/main/packages/cardy/samples).
 - **Four languages.** English, French, Spanish and Haitian Creole, with each language's line breaking and the Noto emoji set.
 - **Drawn on request.** A route renders the card when it's asked for and sends the PNG with a long `cache-control`, so your CDN keeps it. No bucket, no storage step.
 - **Checked input.** Text is trimmed, normalized and bounded; control and direction-override characters, unknown emoji and URLs with a scheme are refused with a `CardValidationError` that names the field and the rule, never the value.
@@ -127,7 +127,7 @@ import { demoTheme, type Theme } from '@jgb-solutions/cardy'
 const myTheme: Theme = {
   ...demoTheme,
   app: 'my-app', // key namespace
-  versions: { emoji: '2027-01-01.1', page: '2027-01-01.1', ranking: '2027-01-01.1' }, // bump to give a template new keys
+  versions: { emoji: '2027-01-01.1', page: '2027-01-01.1', ranking: '2027-01-01.1', poster: '2027-01-01.1' }, // bump to give a template new keys
   domain: 'example.com', // page and ranking footers
   logo: { image: logoSvgBytes, width: 177, height: 64 }, // your lockup SVG; drawn 48 px tall on page cards
   colors: {
@@ -174,8 +174,11 @@ A variable body font draws both weights; a single-weight file is made bold by th
 | `ranking.label` | up to 40, above the title |
 | `ranking.rows` | 1 to 3 of `{ title (1–80), subtitle (up to 40) }`, first place first; medals 🥇🥈🥉 |
 | `ranking.updated` | up to 48, already in the card's language (`Updated 13 December 2026`) |
+| `poster.poster` | PNG, JPEG or WebP bytes, at most 4 MB and 64 to 2500 px a side (read from the file's header), drawn 2:3 and cropped to fill. About 668×1002 is plenty |
+| `poster.label` | up to 40, the chip above the title (`Movie`), drawn uppercase |
+| `poster.details` | up to 4 of 1 to 32 characters, on one line under the title in the accent (`2026 · 2h 14m · PG-13`); the last ones are left out when the line is full |
 
-Page titles shrink (80 to 48 px) rather than end in "…"; a subtitle too long for two lines loses its last clause. Only ranking row titles may end in "…", at a word.
+Page titles shrink (80 to 48 px), and poster titles (72 to 42 px), rather than end in "…"; a subtitle too long for two lines loses its last clause. Only ranking row titles may end in "…", at a word.
 
 Text is trimmed and NFC-normalised. Control characters, bidi overrides and other hidden or invisible characters are refused. `key()` checks only the shape of an emoji; `render()` also checks that the emoji has art, so render before you store.
 
@@ -274,6 +277,7 @@ if (result?.ok) {
 ## Safety
 
 - User text is only ever drawn as text: nothing in a card is fetched, and image sources are bytes you supply.
+- A poster must be a PNG, JPEG or WebP whose header says 64 to 2500 px a side and at most 4 MB, so a small file that would decode to a huge image is refused before decoding. Fetch posters from sources you chose (your own image CDN, sized for the card), never from a URL a visitor gives, and with a timeout and a size cap.
 - A card shows whatever title and address it is given, so draw cards only for your own content (a page, an item), not for free text from any visitor.
 - Rendering costs CPU: draw cards only for things that exist in your data (look the slug up, 404 otherwise), so a visitor can't make you draw endless cards. Add a rate limit if visitors can choose what is drawn.
 - Errors (`CardValidationError`) name the field and the rule, never the value.

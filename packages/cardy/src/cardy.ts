@@ -6,7 +6,7 @@
 import { type EmojiArt, emojiCode } from './art.ts'
 import { Face, cmapCodePoints } from './fit.ts'
 import { type Faces, HEADING_FAMILY, type Node, SANS_FAMILY, emojiCard } from './layout.ts'
-import { type StageFaces, pageCard, rankingCard } from './stage.ts'
+import { type StageFaces, pageCard, posterCard, rankingCard } from './stage.ts'
 import { storageKey } from './keys.ts'
 import type { Theme } from './theme.ts'
 import { demoTheme } from './theme.ts'
@@ -73,7 +73,8 @@ export class Cardy {
   key(card: Card): string {
     const v = this.theme.versions
     const kind = card.template.kind
-    const version = kind === 'emoji' ? v.emoji : kind === 'page' ? v.page : (v.ranking ?? v.page)
+    const version =
+      kind === 'emoji' ? v.emoji : kind === 'page' ? v.page : kind === 'ranking' ? (v.ranking ?? v.page) : (v.poster ?? v.page)
     return storageKey(this.theme.app, version, card)
   }
 
@@ -113,6 +114,13 @@ export class Cardy {
         t.labelEmoji === '' ? undefined : this.artFor('page.labelEmoji', t.labelEmoji),
       ])
       node = pageCard(this.theme, this.stage, { ...t, art, labelIcon })
+    } else if (t.kind === 'poster') {
+      await Promise.all([
+        this.stage.display.load(this.renderer, [t.title]),
+        this.stage.body.load(this.renderer, [' ', t.subtitle]),
+        this.stage.bodyBold.load(this.renderer, [' ·', t.label, ...t.details, t.address]),
+      ])
+      node = posterCard(this.theme, this.stage, t)
     } else {
       await this.stage.display.load(this.renderer, [' …', `${t.highlight} ${t.title}`, ...t.rows.map((r) => r.title)])
       const [tile, ...medals] = await Promise.all([

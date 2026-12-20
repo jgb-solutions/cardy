@@ -5,6 +5,7 @@
  * key however the caller's platform composed them. Errors name the field and the
  * rule, never the value, so nothing the caller sent ends up in logs.
  */
+import { IMAGE_MAX_BYTES, IMAGE_MAX_SIDE, IMAGE_MIN_SIDE, imageInfo } from './image.ts'
 
 export const LOCALES = ['en', 'fr', 'es', 'ht'] as const
 export type Locale = (typeof LOCALES)[number]
@@ -32,6 +33,8 @@ export const ROW_SUBTITLE_MAX = 40
 export const UPDATED_MAX = 48
 export const RANKING_ROWS_MAX = 3
 export const MAX_EMOJI_CODE_POINTS = 16
+export const POSTER_DETAILS_MAX = 4
+export const DETAIL_MAX = 32
 
 /** What a caller asks for. Optional text may be left out or empty. */
 export type CardInput = {
@@ -39,7 +42,7 @@ export type CardInput = {
   locale?: Locale | undefined
   /** Defaults to `link`. */
   format?: Format | undefined
-  template: EmojiInput | PageInput | RankingInput
+  template: EmojiInput | PageInput | RankingInput | PosterInput
 }
 
 export type EmojiInput = {
@@ -82,6 +85,23 @@ export type RankingInput = {
   updated?: string | undefined
 }
 
+/**
+ * A title or a person: their poster or photo on the left, the text on the right, and the same
+ * picture blurred behind the card. `link` format (1200×630) only.
+ */
+export type PosterInput = {
+  kind: 'poster'
+  /** PNG, JPEG or WebP bytes, at most 4 MB, 64 to 2500 px a side; drawn 2:3, cropped to fill. ~668×1002 is plenty. */
+  poster: Uint8Array
+  title: string
+  subtitle?: string | undefined
+  /** Chip above the title (`MOVIE`, `TV SHOW`), drawn uppercase. */
+  label?: string | undefined
+  /** Up to four short facts on one line under the title (`2024`, `2h 46m`, `PG-13`); the last ones are dropped if the line is full. */
+  details?: readonly string[] | undefined
+  address?: string | undefined
+}
+
 export type EmojiTemplate = {
   kind: 'emoji'
   emoji: string
@@ -111,11 +131,21 @@ export type RankingTemplate = {
   updated: string
 }
 
+export type PosterTemplate = {
+  kind: 'poster'
+  poster: Uint8Array
+  title: string
+  subtitle: string
+  label: string
+  details: string[]
+  address: string
+}
+
 /** A card that passed validation: trimmed NFC text, explicit locale and format. */
 export type Card = {
   locale: Locale
   format: Format
-  template: EmojiTemplate | PageTemplate | RankingTemplate
+  template: EmojiTemplate | PageTemplate | RankingTemplate | PosterTemplate
 }
 
 export class CardValidationError extends Error {
@@ -276,7 +306,7 @@ export function validateCard(input: CardInput, options: ValidateOptions = {}): C
   if (typeof input !== 'object' || input === null) throw new CardValidationError('card', 'required')
   const locale = oneOf('locale', input.locale, LOCALES, 'en')
   const format = oneOf('format', input.format, FORMATS, 'link')
-  const t = input.template as EmojiInput | PageInput | RankingInput | undefined
+  const t = input.template as EmojiInput | PageInput | RankingInput | PosterInput | undefined
   if (typeof t !== 'object' || t === null) throw new CardValidationError('template', 'required')
   if (t.kind === 'emoji') {
     return {
@@ -336,5 +366,35 @@ export function validateCard(input: CardInput, options: ValidateOptions = {}): C
       },
     }
   }
+  if (t.kind === 'poster') {
+    const list: unknown = t.details ?? []
+    if (!Array.isArray(list)) throw new CardValidationError('poster.details', 'must be a list')
+    if (list.length > POSTER_DETAILS_MAX) throw new CardValidationError('poster.details', 'too many')
+    return {
+      locale,
+      format,
+      template: {
+        kind: 'poster',
+        poster: posterImage('poster.poster', t.poster),
+        title: text('poster.title', t.title, 1, TITLE_MAX),
+        subtitle: text('poster.subtitle', t.subtitle, 0, SUBTITLE_MAX),
+        label: text('poster.label', t.label, 0, LABEL_MAX),
+        details: list.map((d: unknown) => text('poster.details', d, 1, DETAIL_MAX)),
+        address: address('poster.address', t.address),
+      },
+    }
+  }
   throw new CardValidationError('template', 'unknown')
+}
+
+/** PNG, JPEG or WebP bytes within the size limits (src/image.ts). */
+function posterImage(field: string, value: unknown): Uint8Array {
+  if (!(value instanceof Uint8Array) || value.length === 0) throw new CardValidationError(field, 'required')
+  if (value.length > IMAGE_MAX_BYTES) throw new CardValidationError(field, 'too large')
+  const info = imageInfo(value)
+  if (!info) throw new CardValidationError(field, 'not a PNG, JPEG or WebP image')
+  const sides = [info.width, info.height]
+  if (sides.some((n) => n < IMAGE_MIN_SIDE)) throw new CardValidationError(field, 'too small')
+  if (sides.some((n) => n > IMAGE_MAX_SIDE)) throw new CardValidationError(field, 'too large')
+  return value
 }

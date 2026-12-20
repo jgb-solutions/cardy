@@ -18,7 +18,7 @@ export type Theme = {
   /** Key namespace: `[a-z0-9-]`, 1 to 63 long. */
   app: string
   /** Design version of each template, part of every key. */
-  versions: { emoji: string; page: string; ranking?: string | undefined }
+  versions: { emoji: string; page: string; ranking?: string | undefined; poster?: string | undefined }
   /** Footer text of a card without an address. */
   domain: string
   logo: {
@@ -78,7 +78,7 @@ const DEMO_LOGO =
 /** The neutral theme Cardy's golden images are drawn with. */
 export const demoTheme: Theme = {
   app: 'demo',
-  versions: { emoji: '2026-12-07.1', page: '2026-12-13.1', ranking: '2026-12-13.1' },
+  versions: { emoji: '2026-12-07.1', page: '2026-12-13.1', ranking: '2026-12-13.1', poster: '2026-12-20.1' },
   domain: 'your-app.example.com',
   logo: { image: new TextEncoder().encode(DEMO_LOGO), width: 44, height: 44, text: 'your-app' },
   colors: { background: '#FCC21B', ink: '#422B0D', tile: '#FFFFFF' },

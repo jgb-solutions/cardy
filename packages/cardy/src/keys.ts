@@ -84,6 +84,14 @@ export function canonicalBytes(card: Card): Uint8Array {
     // New in 0.3 (no Rust counterpart): empty ones are left out, so older page cards keep their keys.
     inner.stringField(5, t.label)
     inner.stringField(6, t.labelEmoji)
+  } else if (t.kind === 'poster') {
+    inner.stringField(1, t.title)
+    inner.stringField(2, t.subtitle)
+    inner.stringField(3, t.label)
+    inner.repeatedString(4, t.details)
+    inner.stringField(5, t.address)
+    // The picture by its BLAKE3 digest: a new poster is a new card, without hashing it twice into the key.
+    inner.bytesField(6, blake3(t.poster))
   } else {
     inner.stringField(1, t.emoji)
     inner.stringField(2, t.title)
@@ -100,8 +108,9 @@ export function canonicalBytes(card: Card): Uint8Array {
   const outer = new Writer()
   outer.enumField(1, LOCALE_NUMBER[card.locale])
   outer.enumField(2, FORMAT_NUMBER[card.format])
-  // Ranking (12) is TS only, like the page chip: the Rust service's proto has no such card yet.
-  outer.bytesField(t.kind === 'emoji' ? 10 : t.kind === 'page' ? 11 : 12, inner.finish())
+  // Ranking (12) and poster (13) are TS only, like the page chip: the Rust service's proto has no such cards yet.
+  const field = { emoji: 10, page: 11, ranking: 12, poster: 13 }[t.kind]
+  outer.bytesField(field, inner.finish())
   return outer.finish()
 }
 

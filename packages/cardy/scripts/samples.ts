@@ -1,6 +1,6 @@
 /**
  * Renders the 0.3 design samples (Fable's spec, 2026-12-13) into samples/: Cinetta and OnAir page cards in
- * en, fr and es, long and short titles, and a Top Facts ranking card, wide and tall.
+ * en, fr and es, long and short titles, Cinetta poster cards, and a Top Facts ranking card, wide and tall.
  *
  * The apps' logos and fonts aren't in this public repo: they're read from the apps' own checkouts next to
  * this one (`--apps <dir>`, default ../../.. from here) and from `--fonts <dir>`:
@@ -220,6 +220,57 @@ const samples: Sample[] = [
     page('es', 'Fútbol en vivo', 'Los partidos de hoy en televisión y radio.', ['⚽'], 'TV en vivo', '🔴'),
   ],
 ]
+
+// Poster cards with the invented pictures in test/fixtures (scripts/poster-fixtures.ts).
+const fixture = (name: string) => read(resolve(import.meta.dir, '../test/fixtures', name))
+const [posterJpg, photoWebp] = await Promise.all([fixture('poster.jpg'), fixture('photo.webp')])
+samples.push(
+  [
+    'cinetta-en-poster',
+    cinetta,
+    {
+      locale: 'en',
+      template: {
+        kind: 'poster',
+        poster: posterJpg,
+        label: 'Movie',
+        title: 'The Long Dusk',
+        details: ['2026', '2h 14m', 'PG-13', 'Drama'],
+        subtitle: 'A lighthouse keeper and her estranged son share one last summer on a vanishing island.',
+      },
+    },
+  ],
+  [
+    'cinetta-fr-poster-long',
+    cinetta,
+    {
+      locale: 'fr',
+      template: {
+        kind: 'poster',
+        poster: posterJpg,
+        label: 'Série',
+        title: 'Les Chroniques de la Longue Nuit : Saison 3, Épisode 7',
+        details: ['2026', '52 min'],
+        subtitle: "Quand la lumière ne revient plus, le village doit choisir entre partir et attendre l'aube qui ne vient pas.",
+      },
+    },
+  ],
+  [
+    'cinetta-es-poster-person',
+    cinetta,
+    {
+      locale: 'es',
+      template: {
+        kind: 'poster',
+        poster: photoWebp,
+        label: 'Persona',
+        title: 'Marisol Etxeberria',
+        details: ['Actuación', 'Nacida en 1984'],
+        subtitle: 'Conocida por La larga noche, Mareas y El faro.',
+      },
+    },
+  ],
+)
 
 // The footer's opt-in mode: the page's path, split and shrunk to fit (default is the domain only).
 const cinettaPath: Theme = { ...cinetta, footer: 'path' }
