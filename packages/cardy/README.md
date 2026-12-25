@@ -177,6 +177,7 @@ A variable body font draws both weights; a single-weight file is made bold by th
 | `poster.poster` | PNG, JPEG or WebP bytes, at most 4 MB and 64 to 2500 px a side (read from the file's header), drawn 2:3 and cropped to fill. About 668×1002 is plenty |
 | `poster.label` | up to 40, the chip above the title (`Movie`), drawn uppercase |
 | `poster.details` | up to 4 of 1 to 32 characters, on one line under the title in the accent (`2026 · 2h 14m · PG-13`); the last ones are left out when the line is full |
+| `poster.credit` | up to 240, the picture's credit in the card's language (`Photo: Jane Doe, CC BY-SA 4.0`), small and muted beside the footer. It shrinks (18 to 16 px) and takes a second line (down to 14 px); one that still doesn't fit whole, or that has a character the fonts lack, is left out, never cut |
 
 Page titles shrink (80 to 48 px), and poster titles (72 to 42 px), rather than end in "…"; a subtitle too long for two lines loses its last clause. Only ranking row titles may end in "…", at a word.
 
