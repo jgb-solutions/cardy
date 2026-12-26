@@ -92,6 +92,8 @@ export function canonicalBytes(card: Card): Uint8Array {
     inner.stringField(5, t.address)
     // The picture by its BLAKE3 digest: a new poster is a new card, without hashing it twice into the key.
     inner.bytesField(6, blake3(t.poster))
+    // New in 0.5: an empty one is left out, so cards without a credit keep their keys.
+    inner.stringField(7, t.credit)
   } else {
     inner.stringField(1, t.emoji)
     inner.stringField(2, t.title)

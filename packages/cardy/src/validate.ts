@@ -35,6 +35,7 @@ export const RANKING_ROWS_MAX = 3
 export const MAX_EMOJI_CODE_POINTS = 16
 export const POSTER_DETAILS_MAX = 4
 export const DETAIL_MAX = 32
+export const CREDIT_MAX = 240
 
 /** What a caller asks for. Optional text may be left out or empty. */
 export type CardInput = {
@@ -100,6 +101,11 @@ export type PosterInput = {
   /** Up to four short facts on one line under the title (`2024`, `2h 46m`, `PG-13`); the last ones are dropped if the line is full. */
   details?: readonly string[] | undefined
   address?: string | undefined
+  /**
+   * The picture's credit, already in the card's language (`Photo: Jane Doe, CC BY-SA 4.0`), small and muted beside the
+   * footer. Drawn whole or not at all: never cut, and left out when it can't fit or the fonts lack one of its characters.
+   */
+  credit?: string | undefined
 }
 
 export type EmojiTemplate = {
@@ -139,6 +145,7 @@ export type PosterTemplate = {
   label: string
   details: string[]
   address: string
+  credit: string
 }
 
 /** A card that passed validation: trimmed NFC text, explicit locale and format. */
@@ -381,6 +388,7 @@ export function validateCard(input: CardInput, options: ValidateOptions = {}): C
         label: text('poster.label', t.label, 0, LABEL_MAX),
         details: list.map((d: unknown) => text('poster.details', d, 1, DETAIL_MAX)),
         address: address('poster.address', t.address),
+        credit: text('poster.credit', t.credit, 0, CREDIT_MAX),
       },
     }
   }

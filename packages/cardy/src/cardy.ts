@@ -54,14 +54,17 @@ export class Cardy {
   private readonly faces: Faces
   private readonly stage: StageFaces
   private readonly art: EmojiArt
+  /** Whether the fonts have a character (Noto Sans, which stands in for what a theme's font lacks). */
+  private readonly canDraw: (cp: number) => boolean
 
   /** Use `createCardy` from the package entry instead. */
-  constructor(renderer: TakumiRenderer, faces: Faces, stage: StageFaces, theme: Theme, art: EmojiArt) {
+  constructor(renderer: TakumiRenderer, faces: Faces, stage: StageFaces, theme: Theme, art: EmojiArt, canDraw: (cp: number) => boolean) {
     this.renderer = renderer
     this.faces = faces
     this.stage = stage
     this.theme = theme
     this.art = art
+    this.canDraw = canDraw
   }
 
   /** Validates and normalizes input. Throws `CardValidationError`. */
@@ -117,10 +120,12 @@ export class Cardy {
     } else if (t.kind === 'poster') {
       await Promise.all([
         this.stage.display.load(this.renderer, [t.title]),
-        this.stage.body.load(this.renderer, [' ', t.subtitle]),
-        this.stage.bodyBold.load(this.renderer, [' ·', t.label, ...t.details, t.address]),
+        this.stage.body.load(this.renderer, [' ', t.subtitle, t.credit]),
+        this.stage.bodyBold.load(this.renderer, [' ·', t.label, ...t.details, t.address, this.theme.domain]),
       ])
-      node = posterCard(this.theme, this.stage, t)
+      // A name no font here can draw would come out as empty boxes: no credit rather than that.
+      const credit = [...t.credit].every((c) => this.canDraw(c.codePointAt(0) ?? 0)) ? t.credit : ''
+      node = posterCard(this.theme, this.stage, { ...t, credit })
     } else {
       await this.stage.display.load(this.renderer, [' …', `${t.highlight} ${t.title}`, ...t.rows.map((r) => r.title)])
       const [tile, ...medals] = await Promise.all([
@@ -175,5 +180,5 @@ export async function createCardyWith(
     body: new Face(bodyFamily, 400, bodyHas),
     bodyBold: new Face(bodyFamily, 700, bodyHas),
   }
-  return new Cardy(renderer, faces, stage, theme, options.art)
+  return new Cardy(renderer, faces, stage, theme, options.art, cmapCodePoints(fonts.notoSans))
 }

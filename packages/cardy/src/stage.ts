@@ -656,6 +656,49 @@ export type PosterCard = {
   label: string
   details: string[]
   address: string
+  credit: string
+}
+
+const CREDIT_GAP = 21
+const CREDIT_LINE = 26
+/** The credit's sizes: on one line, then on two. */
+const CREDIT_STEPS: readonly (readonly [number, number])[] = [
+  [18, 1],
+  [17, 1],
+  [16, 1],
+  [16, 2],
+  [15, 2],
+  [14, 2],
+]
+
+/** The largest size at which the whole credit fits beside the footer; none when it can't, since a name is never cut. */
+export function fitCredit(face: Face, credit: string, width: number): { px: number; lines: number } | undefined {
+  if (credit === '') return undefined
+  for (const [px, lines] of CREDIT_STEPS) {
+    // One line never wraps, so it may use the whole width; two leave the room wrapping needs.
+    const fits = lines === 1 ? face.width(credit, px) <= width : (face.lines(credit, px, width) ?? Infinity) <= lines
+    if (fits) return { px, lines }
+  }
+  return undefined
+}
+
+/** The footer, with the picture's credit beside it. */
+function posterFooter(theme: Theme, p: Palette, faces: StageFaces, card: PosterCard, width: number): Node {
+  const footer = pageFooter(theme, p, faces, card.address, width)
+  const shown = theme.footer === 'path' && card.address !== '' ? card.address : theme.domain
+  const room = Math.floor(width - faces.bodyBold.width(shown, ADDRESS_MAX_PX) - CREDIT_GAP)
+  const fit = fitCredit(faces.body, card.credit, room)
+  if (!fit) return box([footer], { display: 'flex', marginTop: 28 })
+  const credit = text(card.credit, {
+    fontFamily: faces.body.family,
+    fontWeight: 400,
+    fontSize: fit.px,
+    lineHeight: fit.lines === 1 ? CREDIT_LINE / fit.px : 1.25,
+    color: p.muted,
+    marginLeft: CREDIT_GAP,
+    ...(fit.lines === 1 ? { whiteSpace: 'nowrap' } : { width: room }),
+  })
+  return box([footer, credit], { display: 'flex', flexDirection: 'row', alignItems: 'center', marginTop: 28 })
 }
 
 /** As many details as fit on one line, first ones first. */
@@ -670,7 +713,7 @@ export function fitDetails(face: Face, details: readonly string[], width: number
 /**
  * A title or a person (1200×630): the picture blurred behind everything and faded into the
  * background toward the text, the picture itself on the left at 2:3, and on the right the logo,
- * chip, title, one line of details, the subtitle and the footer.
+ * chip, title, one line of details, the subtitle and the footer, with the picture's credit beside it.
  */
 export function posterCard(theme: Theme, faces: StageFaces, card: PosterCard): Node {
   const p = palette(theme)
@@ -726,7 +769,7 @@ export function posterCard(theme: Theme, faces: StageFaces, card: PosterCard): N
       logo(theme, faces, 44),
       box([], { flexGrow: 1, minHeight: 28 }),
       box(block, { display: 'flex', flexDirection: 'column' }),
-      box([pageFooter(theme, p, faces, card.address, width)], { display: 'flex', marginTop: 28 }),
+      posterFooter(theme, p, faces, card, width),
     ],
     {
       display: 'flex',
